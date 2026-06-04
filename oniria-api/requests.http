@@ -1,8 +1,30 @@
+### Register
 POST http://localhost:8089/api/auth/register
 Content-Type: application/json
 
 {
   "name": "Ivan",
   "email": "ivan@test.com",
-  "password": "1234"
+  "password": "12345678"
 }
+
+### Login
+POST http://localhost:8089/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "ivan@test.com",
+  "password": "12345678"
+}
+
+> {%
+  client.global.set("auth_token", response.body.token);
+%}
+
+### Current user
+GET http://localhost:8089/api/auth/me
+Authorization: Bearer {{auth_token}}
+
+### Entries for the authenticated user
+GET http://localhost:8089/api/entries
+Authorization: Bearer {{auth_token}}

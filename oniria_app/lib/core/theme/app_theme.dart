@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
@@ -12,12 +11,16 @@ class AppTheme {
       secondary: AppColors.goldLight,
       surface: AppColors.card,
     ),
-    textTheme: GoogleFonts.cormorantGaramondTextTheme(
-      ThemeData.dark().textTheme,
-    ).apply(
-      bodyColor: AppColors.text,
-      displayColor: AppColors.text,
-    ),
+    textTheme: ThemeData.dark().textTheme
+        .apply(bodyColor: AppColors.text, displayColor: AppColors.text)
+        .copyWith(
+          displayLarge: const TextStyle(fontFamily: 'serif'),
+          displayMedium: const TextStyle(fontFamily: 'serif'),
+          displaySmall: const TextStyle(fontFamily: 'serif'),
+          headlineLarge: const TextStyle(fontFamily: 'serif'),
+          headlineMedium: const TextStyle(fontFamily: 'serif'),
+          headlineSmall: const TextStyle(fontFamily: 'serif'),
+        ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.card,
@@ -38,9 +41,7 @@ class AppTheme {
         backgroundColor: AppColors.gold,
         foregroundColor: Colors.black,
         padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
     ),
   );

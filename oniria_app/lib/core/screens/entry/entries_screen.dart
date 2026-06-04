@@ -1,380 +1,936 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
-import 'package:oniria_app/core/services/api_service.dart';
-import 'package:oniria_app/core/services/session_service.dart';
-import 'package:oniria_app/core/theme/app_colors.dart';
-import '../../../l10n/app_localizations.dart';
+import 'package:flutter/material.dart';
+import 'package:oniria_app/l10n/app_localizations.dart';
+
+import '../../models/entry.dart';
+import '../../models/entry_filters.dart';
+import '../../services/api_exception.dart';
+import '../../services/api_service.dart';
+import '../../services/export_service.dart';
+import '../../state/entry_store.dart';
+import '../../theme/app_colors.dart';
+import '../../utils/localization_utils.dart';
+import '../../widgets/async_state_view.dart';
+import '../../widgets/entry_card.dart';
 import 'entry_detail_screen.dart';
 
+enum _ExportScope { selected, visible, all }
+
 class EntriesScreen extends StatefulWidget {
-  const EntriesScreen({super.key});
+  final EntryStore store;
+  final ExportService exportService;
+
+  const EntriesScreen({
+    super.key,
+    required this.store,
+    ExportService? exportService,
+  }) : exportService = exportService ?? const ExportService();
 
   @override
   State<EntriesScreen> createState() => _EntriesScreenState();
 }
 
 class _EntriesScreenState extends State<EntriesScreen> {
-  late Future<List<dynamic>> entriesFuture;
-  final searchController = TextEditingController();
+  late final TextEditingController _searchController;
+  late final ScrollController _scrollController;
+  Timer? _searchDebounce;
+  final _selectedEntryIds = <int>{};
+  bool _isExporting = false;
 
-  bool showFavoritesOnly = false;
-  String? selectedGenre;
+  bool get _selectionMode => _selectedEntryIds.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
-    entriesFuture = loadEntries();
+    _searchController = TextEditingController(text: widget.store.query);
+    _scrollController = ScrollController()..addListener(_handleScroll);
   }
 
-  Future<List<dynamic>> loadEntries() async {
-    final userId = await SessionService.getUserId();
-
-    if (userId == null) {
-      return [];
-    }
-
-    return ApiService.getEntriesByUser(userId);
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    _scrollController
+      ..removeListener(_handleScroll)
+      ..dispose();
+    super.dispose();
   }
 
-  Future<void> searchEntries(String value) async {
-    final userId = await SessionService.getUserId();
-
-    if (userId == null) {
+  void _handleScroll() {
+    if (!_scrollController.hasClients) {
       return;
     }
 
-    setState(() {
-      entriesFuture = ApiService.searchEntries(
-        userId: userId,
-        query: value,
-      );
+    if (_scrollController.position.extentAfter < 320) {
+      widget.store.loadMore();
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) {
+        return;
+      }
+
+      unawaited(widget.store.setFilters(query: value));
     });
   }
 
-  String getGenreName(dynamic entry) {
-    final genre = entry['genre'];
+  Future<void> _clearFilters() async {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    setState(() {
+      _selectedEntryIds.clear();
+    });
+    await widget.store.clearFilters();
+  }
 
-    if (genre == null) {
-      return 'Unknown';
+  void _toggleSelection(Entry entry) {
+    setState(() {
+      if (!_selectedEntryIds.remove(entry.id)) {
+        _selectedEntryIds.add(entry.id);
+      }
+    });
+  }
+
+  Future<void> _openAdvancedFilters() async {
+    final l10n = AppLocalizations.of(context)!;
+    final filters = widget.store.filters;
+    final titleController = TextEditingController(text: filters.title);
+    final textController = TextEditingController(text: filters.text);
+    final tagController = TextEditingController(text: filters.tag);
+    String? selectedGenre = filters.genre;
+    bool favoritesOnly = filters.favoritesOnly;
+    DateTime? dateFrom = filters.dateFrom;
+    DateTime? dateTo = filters.dateTo;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.card,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            Future<void> pickDate({
+              required DateTime? initialDate,
+              required ValueChanged<DateTime?> onPicked,
+            }) async {
+              final now = DateTime.now();
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: initialDate ?? now,
+                firstDate: DateTime(2000),
+                lastDate: DateTime(now.year + 5),
+              );
+
+              if (!context.mounted) {
+                return;
+              }
+
+              if (picked != null) {
+                setSheetState(() => onPicked(picked));
+              }
+            }
+
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  22,
+                  22,
+                  22,
+                  MediaQuery.viewInsetsOf(context).bottom + 22,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        l10n.advancedFilters,
+                        style: const TextStyle(
+                          color: AppColors.gold,
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      TextField(
+                        controller: titleController,
+                        decoration: InputDecoration(
+                          labelText: l10n.titleContains,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: textController,
+                        decoration: InputDecoration(
+                          labelText: l10n.textContains,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: tagController,
+                        decoration: InputDecoration(
+                          labelText: l10n.tagContains,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String?>(
+                        initialValue: selectedGenre,
+                        dropdownColor: AppColors.card,
+                        decoration: InputDecoration(labelText: l10n.genre),
+                        items: [
+                          DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text(l10n.all),
+                          ),
+                          ...widget.store.genres.map(
+                            (genre) => DropdownMenuItem<String?>(
+                              value: genre.name,
+                              child: Text(genreDisplayName(l10n, genre.name)),
+                            ),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          setSheetState(() {
+                            selectedGenre = value;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      SwitchListTile(
+                        value: favoritesOnly,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l10n.favorites),
+                        onChanged: (value) {
+                          setSheetState(() {
+                            favoritesOnly = value;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _DateFilterButton(
+                              label: l10n.dateFrom,
+                              value: dateFrom,
+                              onPressed: () => pickDate(
+                                initialDate: dateFrom,
+                                onPicked: (value) => dateFrom = value,
+                              ),
+                              onClear: dateFrom == null
+                                  ? null
+                                  : () => setSheetState(() {
+                                      dateFrom = null;
+                                    }),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _DateFilterButton(
+                              label: l10n.dateTo,
+                              value: dateTo,
+                              onPressed: () => pickDate(
+                                initialDate: dateTo,
+                                onPicked: (value) => dateTo = value,
+                              ),
+                              onClear: dateTo == null
+                                  ? null
+                                  : () => setSheetState(() {
+                                      dateTo = null;
+                                    }),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      ElevatedButton(
+                        onPressed: () async {
+                          final title = titleController.text;
+                          final text = textController.text;
+                          final tag = tagController.text;
+                          final genre = selectedGenre;
+                          final favorite = favoritesOnly;
+                          final from = dateFrom;
+                          final to = dateTo;
+
+                          Navigator.pop(sheetContext);
+                          if (!mounted) {
+                            return;
+                          }
+
+                          await widget.store.setFilters(
+                            title: title,
+                            text: text,
+                            tag: tag,
+                            genre: genre,
+                            favoritesOnly: favorite,
+                            dateFrom: from,
+                            dateTo: to,
+                          );
+                        },
+                        child: Text(l10n.applyFilters),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    titleController.dispose();
+    textController.dispose();
+    tagController.dispose();
+  }
+
+  Future<void> _exportEntries() async {
+    if (_isExporting) {
+      return;
     }
 
-    return genre['name'] ?? 'Unknown';
-  }
-
-  void refreshEntries() {
-    setState(() {
-      entriesFuture = loadEntries();
-    });
-  }
-
-  void clearFilters() {
-    setState(() {
-      showFavoritesOnly = false;
-      selectedGenre = null;
-      searchController.clear();
-      entriesFuture = loadEntries();
-    });
-  }
-
-  List<dynamic> applyFilters(List<dynamic> entries) {
-    var visibleEntries = entries;
-
-    if (showFavoritesOnly) {
-      visibleEntries = visibleEntries
-          .where((entry) => entry['isFavorite'] == true)
-          .toList();
+    final choice = await _chooseExport();
+    if (choice == null) {
+      return;
+    }
+    if (!mounted) {
+      return;
     }
 
-    if (selectedGenre != null) {
-      visibleEntries = visibleEntries.where((entry) {
-        final genre = entry['genre'];
+    final l10n = AppLocalizations.of(context)!;
+    setState(() {
+      _isExporting = true;
+    });
 
-        if (genre == null) {
-          return false;
+    try {
+      final entries = await _entriesForScope(choice.scope);
+      if (entries.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l10n.noEntriesToExport)));
         }
+        return;
+      }
 
-        return genre['name'] == selectedGenre;
-      }).toList();
+      await widget.exportService.exportEntries(
+        entries: entries,
+        format: choice.format,
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.exportReady)));
+      }
+    } on ApiException catch (exception) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(localizedApiError(context, exception))),
+        );
+      }
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.exportFailed)));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isExporting = false;
+        });
+      }
     }
+  }
 
-    return visibleEntries;
+  Future<List<Entry>> _entriesForScope(_ExportScope scope) async {
+    switch (scope) {
+      case _ExportScope.selected:
+        return widget.store.entries
+            .where((entry) => _selectedEntryIds.contains(entry.id))
+            .toList(growable: false);
+      case _ExportScope.visible:
+        return widget.store.entries;
+      case _ExportScope.all:
+        return ApiService.instance.getAllEntries(filters: const EntryFilters());
+    }
+  }
+
+  Future<_ExportChoice?> _chooseExport() async {
+    final l10n = AppLocalizations.of(context)!;
+    _ExportScope scope = _selectionMode
+        ? _ExportScope.selected
+        : _ExportScope.visible;
+    ExportFormat format = ExportFormat.pdf;
+
+    return showModalBottomSheet<_ExportChoice>(
+      context: context,
+      backgroundColor: AppColors.card,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      l10n.exportEntries,
+                      style: const TextStyle(
+                        color: AppColors.gold,
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      l10n.exportScope,
+                      style: const TextStyle(color: AppColors.mutedText),
+                    ),
+                    _ScopeOption(
+                      label: l10n.exportSelected,
+                      selected: scope == _ExportScope.selected,
+                      enabled: _selectionMode,
+                      onTap: () {
+                        setSheetState(() {
+                          scope = _ExportScope.selected;
+                        });
+                      },
+                    ),
+                    _ScopeOption(
+                      label: l10n.exportVisible,
+                      selected: scope == _ExportScope.visible,
+                      onTap: () {
+                        setSheetState(() {
+                          scope = _ExportScope.visible;
+                        });
+                      },
+                    ),
+                    _ScopeOption(
+                      label: l10n.exportAll,
+                      selected: scope == _ExportScope.all,
+                      onTap: () {
+                        setSheetState(() {
+                          scope = _ExportScope.all;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      l10n.exportFormat,
+                      style: const TextStyle(color: AppColors.mutedText),
+                    ),
+                    SegmentedButton<ExportFormat>(
+                      segments: [
+                        ButtonSegment(
+                          value: ExportFormat.txt,
+                          label: Text(l10n.exportTxt),
+                        ),
+                        ButtonSegment(
+                          value: ExportFormat.json,
+                          label: Text(l10n.exportJson),
+                        ),
+                        ButtonSegment(
+                          value: ExportFormat.pdf,
+                          label: Text(l10n.exportPdf),
+                        ),
+                      ],
+                      selected: {format},
+                      onSelectionChanged: (values) {
+                        setSheetState(() {
+                          format = values.first;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 18),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(
+                          sheetContext,
+                          _ExportChoice(scope: scope, format: format),
+                        );
+                      },
+                      icon: const Icon(Icons.download),
+                      label: Text(l10n.export),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(26),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Entries',
-              style: Theme.of(context).textTheme.displayMedium?.copyWith(
+      child: AnimatedBuilder(
+        animation: widget.store,
+        builder: (context, _) {
+          _selectedEntryIds.removeWhere(
+            (id) => !widget.store.entries.any((entry) => entry.id == id),
+          );
+
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(26, 26, 26, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHeader(l10n),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.yourWrittenDreams,
+                  style: const TextStyle(
+                    color: AppColors.mutedText,
+                    fontSize: 18,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                TextField(
+                  controller: _searchController,
+                  onChanged: _onSearchChanged,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: l10n.searchEntries,
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: AppColors.goldLight,
+                    ),
+                    suffixIcon: _searchController.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: l10n.clearFilters,
+                            icon: const Icon(Icons.close),
+                            onPressed: _clearFilters,
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _FilterButton(
+                        label: l10n.all,
+                        selected: !widget.store.favoritesOnly,
+                        onPressed: () {
+                          widget.store.setFilters(favoritesOnly: false);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _FilterButton(
+                        label: l10n.favorites,
+                        icon: Icons.star_border,
+                        selected: widget.store.favoritesOnly,
+                        onPressed: () {
+                          widget.store.setFilters(favoritesOnly: true);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _buildGenres(l10n),
+                const SizedBox(height: 12),
+                _buildFilterActions(l10n),
+                Expanded(child: _buildEntries(l10n)),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildHeader(AppLocalizations l10n) {
+    if (_selectionMode) {
+      return Row(
+        children: [
+          IconButton(
+            tooltip: l10n.cancel,
+            onPressed: () => setState(_selectedEntryIds.clear),
+            icon: const Icon(Icons.close),
+          ),
+          Expanded(
+            child: Text(
+              l10n.selectedEntriesCount(_selectedEntryIds.length),
+              style: const TextStyle(
                 color: AppColors.gold,
+                fontSize: 22,
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'Your written dreams.',
-              style: TextStyle(
-                color: AppColors.mutedText,
-                fontSize: 18,
-              ),
-            ),
-            const SizedBox(height: 22),
-            TextField(
-              controller: searchController,
-              onChanged: searchEntries,
-              decoration: InputDecoration(
-                hintText: l10n.searchEntries,
-                prefixIcon: const Icon(
-                  Icons.search,
-                  color: AppColors.goldLight,
-                ),
-                suffixIcon: searchController.text.isEmpty
-                    ? null
-                    : IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: clearFilters,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      setState(() {
-                        showFavoritesOnly = false;
-                      });
-                    },
-                    child: Text(l10n.all),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        showFavoritesOnly = true;
-                      });
-                    },
-                    icon: const Icon(Icons.star_border),
-                    label: Text(l10n.favorites),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.gold,
-                      side: const BorderSide(
-                        color: AppColors.gold,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 14,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _GenreChip(
-                    label: 'Poetry',
-                    selectedGenre: selectedGenre,
-                    onTap: () {
-                      setState(() {
-                        selectedGenre =
-                        selectedGenre == 'Poetry' ? null : 'Poetry';
-                      });
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  _GenreChip(
-                    label: 'Tale',
-                    selectedGenre: selectedGenre,
-                    onTap: () {
-                      setState(() {
-                        selectedGenre = selectedGenre == 'Tale' ? null : 'Tale';
-                      });
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  _GenreChip(
-                    label: 'Thought',
-                    selectedGenre: selectedGenre,
-                    onTap: () {
-                      setState(() {
-                        selectedGenre =
-                        selectedGenre == 'Thought' ? null : 'Thought';
-                      });
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            Expanded(
-              child: FutureBuilder<List<dynamic>>(
-                future: entriesFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(
-                      child: CircularProgressIndicator(),
-                    );
-                  }
+          ),
+          IconButton(
+            tooltip: l10n.export,
+            onPressed: _isExporting ? null : _exportEntries,
+            icon: _isExporting
+                ? const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.download_outlined),
+          ),
+        ],
+      );
+    }
 
-                  final entries = snapshot.data ?? [];
-                  final visibleEntries = applyFilters(entries);
-
-                  if (visibleEntries.isEmpty) {
-                    return Center(
-                      child: Text(
-                        l10n.noEntriesFound,
-                        style: TextStyle(
-                          color: AppColors.mutedText,
-                          fontSize: 18,
-                        ),
-                      ),
-                    );
-                  }
-
-                  return RefreshIndicator(
-                    onRefresh: () async {
-                      refreshEntries();
-                    },
-                    child: ListView.separated(
-                      itemCount: visibleEntries.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 14),
-                      itemBuilder: (context, index) {
-                        final entry = visibleEntries[index];
-                        final isFavorite = entry['isFavorite'] == true;
-
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(22),
-                          onTap: () async {
-                            final changed = await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => EntryDetailScreen(
-                                  entry: entry,
-                                ),
-                              ),
-                            );
-
-                            if (changed == true) {
-                              refreshEntries();
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(18),
-                            decoration: BoxDecoration(
-                              color: AppColors.card,
-                              borderRadius: BorderRadius.circular(22),
-                              border: Border.all(
-                                color: AppColors.gold.withOpacity(
-                                  isFavorite ? 0.34 : 0.16,
-                                ),
-                              ),
-                              boxShadow: isFavorite
-                                  ? [
-                                BoxShadow(
-                                  color: AppColors.gold.withOpacity(0.08),
-                                  blurRadius: 24,
-                                  offset: const Offset(0, 10),
-                                ),
-                              ]
-                                  : [],
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        entry['title'] ?? '',
-                                        style: const TextStyle(
-                                          color: AppColors.gold,
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                    if (isFavorite)
-                                      const Icon(
-                                        Icons.star,
-                                        color: AppColors.gold,
-                                        size: 21,
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  getGenreName(entry),
-                                  style: const TextStyle(
-                                    color: AppColors.mutedText,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  entry['text'] ?? '',
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: AppColors.text,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  );
-                },
-              ),
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            l10n.entries,
+            style: Theme.of(context).textTheme.displayMedium?.copyWith(
+              color: AppColors.gold,
+              fontWeight: FontWeight.bold,
             ),
-          ],
+          ),
         ),
+        IconButton(
+          tooltip: l10n.advancedFilters,
+          onPressed: _openAdvancedFilters,
+          icon: const Icon(Icons.tune),
+        ),
+        IconButton(
+          tooltip: l10n.export,
+          onPressed: _isExporting ? null : _exportEntries,
+          icon: _isExporting
+              ? const SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.download_outlined),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFilterActions(AppLocalizations l10n) {
+    return Row(
+      children: [
+        OutlinedButton.icon(
+          onPressed: _openAdvancedFilters,
+          icon: const Icon(Icons.tune),
+          label: Text(l10n.advancedFilters),
+        ),
+        const Spacer(),
+        if (widget.store.filters.hasAny)
+          TextButton.icon(
+            onPressed: _clearFilters,
+            icon: const Icon(Icons.filter_alt_off_outlined),
+            label: Text(l10n.clearFilters),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildGenres(AppLocalizations l10n) {
+    final store = widget.store;
+
+    if (store.isLoadingGenres && store.genres.isEmpty) {
+      return const LinearProgressIndicator();
+    }
+
+    if (store.genresError != null && store.genres.isEmpty) {
+      return Row(
+        children: [
+          Expanded(
+            child: Text(
+              l10n.genresUnavailable,
+              style: const TextStyle(color: AppColors.mutedText),
+            ),
+          ),
+          TextButton(onPressed: store.loadGenres, child: Text(l10n.retry)),
+        ],
+      );
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: store.genres
+            .map((genre) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: FilterChip(
+                  backgroundColor: AppColors.card,
+                  selectedColor: AppColors.gold.withValues(alpha: 0.25),
+                  checkmarkColor: AppColors.gold,
+                  labelStyle: const TextStyle(color: AppColors.text),
+                  label: Text(genreDisplayName(l10n, genre.name)),
+                  selected: store.selectedGenre == genre.name,
+                  onSelected: (selected) {
+                    store.setFilters(genre: selected ? genre.name : null);
+                  },
+                ),
+              );
+            })
+            .toList(growable: false),
+      ),
+    );
+  }
+
+  Widget _buildEntries(AppLocalizations l10n) {
+    final store = widget.store;
+
+    if (store.isLoadingEntries && store.entries.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final entriesError = store.entriesError;
+    if (entriesError != null && store.entries.isEmpty) {
+      return _RefreshableState(
+        onRefresh: store.refresh,
+        child: AsyncStateView(
+          icon: Icons.cloud_off_outlined,
+          message: localizedApiError(context, entriesError),
+          onRetry: store.refresh,
+        ),
+      );
+    }
+
+    if (store.entries.isEmpty) {
+      return _RefreshableState(
+        onRefresh: store.refresh,
+        child: AsyncStateView(
+          icon: Icons.menu_book_outlined,
+          message: store.filters.hasAny ? l10n.noEntriesFound : l10n.noEntries,
+        ),
+      );
+    }
+
+    final showFooter =
+        store.isLoadingMore || store.entriesError != null || store.hasMore;
+
+    return RefreshIndicator(
+      onRefresh: store.refresh,
+      child: ListView.separated(
+        controller: _scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 110),
+        itemCount: store.entries.length + (showFooter ? 1 : 0),
+        separatorBuilder: (_, _) => const SizedBox(height: 14),
+        itemBuilder: (context, index) {
+          if (index == store.entries.length) {
+            return _buildFooter(l10n);
+          }
+
+          final entry = store.entries[index];
+          return EntryCard(
+            entry: entry,
+            selected: _selectedEntryIds.contains(entry.id),
+            onLongPress: () => _toggleSelection(entry),
+            onTap: _selectionMode
+                ? () => _toggleSelection(entry)
+                : () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            EntryDetailScreen(store: store, entry: entry),
+                      ),
+                    );
+                  },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildFooter(AppLocalizations l10n) {
+    final store = widget.store;
+
+    if (store.isLoadingMore) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    if (store.entriesError != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: OutlinedButton.icon(
+          onPressed: store.loadMore,
+          icon: const Icon(Icons.refresh),
+          label: Text(localizedApiError(context, store.entriesError!)),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: OutlinedButton(
+        onPressed: store.loadMore,
+        child: Text(l10n.loadMore),
       ),
     );
   }
 }
 
-class _GenreChip extends StatelessWidget {
+class _ExportChoice {
+  final _ExportScope scope;
+  final ExportFormat format;
+
+  const _ExportChoice({required this.scope, required this.format});
+}
+
+class _ScopeOption extends StatelessWidget {
   final String label;
-  final String? selectedGenre;
+  final bool selected;
+  final bool enabled;
   final VoidCallback onTap;
 
-  const _GenreChip({
+  const _ScopeOption({
     required this.label,
-    required this.selectedGenre,
+    required this.selected,
     required this.onTap,
+    this.enabled = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isSelected = selectedGenre == label;
-
-    return FilterChip(
-      backgroundColor: AppColors.card,
-      selectedColor: AppColors.gold.withOpacity(0.25),
-      checkmarkColor: AppColors.gold,
-      labelStyle: const TextStyle(
-        color: AppColors.text,
+    return ListTile(
+      enabled: enabled,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        selected ? Icons.check_circle : Icons.radio_button_unchecked,
+        color: selected ? AppColors.gold : AppColors.mutedText,
       ),
-      label: Text(label),
-      selected: isSelected,
-      onSelected: (_) {
-        onTap();
-      },
+      title: Text(label),
+      onTap: enabled ? onTap : null,
+    );
+  }
+}
+
+class _DateFilterButton extends StatelessWidget {
+  final String label;
+  final DateTime? value;
+  final VoidCallback onPressed;
+  final VoidCallback? onClear;
+
+  const _DateFilterButton({
+    required this.label,
+    required this.value,
+    required this.onPressed,
+    this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final displayValue = value == null
+        ? AppLocalizations.of(context)!.chooseDate
+        : _formatDate(value!);
+
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: const TextStyle(fontSize: 12)),
+                const SizedBox(height: 4),
+                Text(
+                  displayValue,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.text),
+                ),
+              ],
+            ),
+          ),
+          if (onClear != null)
+            IconButton(
+              tooltip: AppLocalizations.of(context)!.clearDate,
+              onPressed: onClear,
+              icon: const Icon(Icons.close, size: 18),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _formatDate(DateTime value) {
+    return '${value.day.toString().padLeft(2, '0')}/'
+        '${value.month.toString().padLeft(2, '0')}/'
+        '${value.year.toString().padLeft(4, '0')}';
+  }
+}
+
+class _FilterButton extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  const _FilterButton({
+    required this.label,
+    required this.selected,
+    required this.onPressed,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[Icon(icon), const SizedBox(width: 8)],
+        Text(label),
+      ],
+    );
+
+    if (selected) {
+      return ElevatedButton(onPressed: onPressed, child: child);
+    }
+
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.gold,
+        side: const BorderSide(color: AppColors.gold),
+        padding: const EdgeInsets.symmetric(vertical: 14),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _RefreshableState extends StatelessWidget {
+  final Future<void> Function() onRefresh;
+  final Widget child;
+
+  const _RefreshableState({required this.onRefresh, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [SizedBox(height: 360, child: child)],
+      ),
     );
   }
 }

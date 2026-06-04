@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:oniria_app/l10n/app_localizations.dart';
 
-import 'package:oniria_app/core/screens/auth/login_screen.dart';
-import 'package:oniria_app/core/screens/main_screen.dart';
-import 'package:oniria_app/core/services/session_service.dart';
-import 'package:oniria_app/core/theme/app_colors.dart';
+import '../services/api_exception.dart';
+import '../services/api_service.dart';
+import '../services/session_service.dart';
+import '../theme/app_colors.dart';
+import '../utils/localization_utils.dart';
+import '../widgets/async_state_view.dart';
+import 'auth/login_screen.dart';
+import 'main_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -14,81 +19,96 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-  late AnimationController controller;
-  late Animation<double> fadeAnimation;
-  late Animation<double> scaleAnimation;
+  late final AnimationController _controller;
+  late final Animation<double> _fadeAnimation;
+  late final Animation<double> _scaleAnimation;
+  ApiException? _error;
+  bool _isChecking = true;
 
   @override
   void initState() {
     super.initState();
-
-    controller = AnimationController(
+    _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 1200),
     );
-
-    fadeAnimation = CurvedAnimation(
-      parent: controller,
-      curve: Curves.easeIn,
-    );
-
-    scaleAnimation = Tween<double>(
+    _fadeAnimation = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
+    _scaleAnimation = Tween<double>(
       begin: 0.88,
       end: 1,
-    ).animate(
-      CurvedAnimation(
-        parent: controller,
-        curve: Curves.easeOutBack,
-      ),
-    );
-
-    controller.forward();
-    checkSession();
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
+    _controller.forward();
+    _checkSession();
   }
 
-  Future<void> checkSession() async {
-    await Future.delayed(const Duration(milliseconds: 1800));
+  Future<void> _checkSession() async {
+    if (mounted) {
+      setState(() {
+        _isChecking = true;
+        _error = null;
+      });
+    }
 
-    final userId = await SessionService.getUserId();
-    final userName = await SessionService.getUserName();
-    final userEmail = await SessionService.getUserEmail();
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    final token = await SessionService.getToken();
 
     if (!mounted) {
       return;
     }
 
-    if (userId == null) {
+    if (token == null) {
+      _goToLogin();
+      return;
+    }
+
+    try {
+      final user = await ApiService.instance.getCurrentUser();
+      if (!mounted) {
+        return;
+      }
+
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
-          builder: (_) => const LoginScreen(),
-        ),
+        MaterialPageRoute(builder: (_) => MainScreen(user: user)),
       );
+    } on ApiException catch (exception) {
+      if (!mounted) {
+        return;
+      }
+
+      if (exception.isUnauthorized) {
+        _goToLogin();
+        return;
+      }
+
+      setState(() {
+        _isChecking = false;
+        _error = exception;
+      });
+    }
+  }
+
+  void _goToLogin() {
+    if (!mounted) {
       return;
     }
 
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (_) => MainScreen(
-          user: {
-            'id': userId,
-            'name': userName,
-            'email': userEmail,
-          },
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
     );
   }
 
   @override
   void dispose() {
-    controller.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Container(
@@ -104,36 +124,44 @@ class _SplashScreenState extends State<SplashScreen>
             ],
           ),
         ),
-        child: FadeTransition(
-          opacity: fadeAnimation,
-          child: ScaleTransition(
-            scale: scaleAnimation,
-            child: const Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _SplashMoon(),
-                SizedBox(height: 30),
-                Text(
-                  'ONIRIA',
-                  style: TextStyle(
-                    color: AppColors.gold,
-                    fontSize: 48,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 5,
+        child: SafeArea(
+          child: _error != null && !_isChecking
+              ? AsyncStateView(
+                  icon: Icons.cloud_off_outlined,
+                  message: localizedApiError(context, _error!),
+                  onRetry: _checkSession,
+                )
+              : FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: ScaleTransition(
+                    scale: _scaleAnimation,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const _SplashMoon(),
+                        const SizedBox(height: 30),
+                        const Text(
+                          'ONIRIA',
+                          style: TextStyle(
+                            color: AppColors.gold,
+                            fontSize: 48,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 5,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          l10n.subtitle,
+                          style: const TextStyle(
+                            color: AppColors.mutedText,
+                            fontSize: 18,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                SizedBox(height: 10),
-                Text(
-                  'Where words dream',
-                  style: TextStyle(
-                    color: AppColors.mutedText,
-                    fontSize: 18,
-                    letterSpacing: 1,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );
@@ -152,14 +180,14 @@ class _SplashMoon extends StatelessWidget {
         shape: BoxShape.circle,
         gradient: RadialGradient(
           colors: [
-            AppColors.goldLight.withOpacity(0.95),
-            AppColors.gold.withOpacity(0.45),
+            AppColors.goldLight.withValues(alpha: 0.95),
+            AppColors.gold.withValues(alpha: 0.45),
             Colors.transparent,
           ],
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.gold.withOpacity(0.32),
+            color: AppColors.gold.withValues(alpha: 0.32),
             blurRadius: 48,
             spreadRadius: 6,
           ),

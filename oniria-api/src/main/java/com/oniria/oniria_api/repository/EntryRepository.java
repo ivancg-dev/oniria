@@ -2,11 +2,15 @@ package com.oniria.oniria_api.repository;
 
 import com.oniria.oniria_api.model.Entry;
 import com.oniria.oniria_api.model.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 public interface EntryRepository extends JpaRepository<Entry, Long> {
 
@@ -17,6 +21,12 @@ public interface EntryRepository extends JpaRepository<Entry, Long> {
     List<Entry> findByTitleContainingIgnoreCase(String title);
 
     List<Entry> findByUserIdOrderByCreatedAtDesc(Long userId);
+
+    Page<Entry> findByUserId(Long userId, Pageable pageable);
+
+    Optional<Entry> findByIdAndUserId(Long id, Long userId);
+
+    boolean existsByUserIdAndImageUrl(Long userId, String imageUrl);
 
     List<Entry> findByUserIdAndTitleContainingIgnoreCaseOrTextContainingIgnoreCase(
             Long userId,
@@ -54,5 +64,69 @@ public interface EntryRepository extends JpaRepository<Entry, Long> {
     List<Entry> searchByTag(
             @Param("userId") Long userId,
             @Param("tag") String tag
+    );
+
+    @Query("""
+        SELECT DISTINCT e FROM Entry e
+        LEFT JOIN e.tags t
+        WHERE e.user.id = :userId
+        AND (
+            :query IS NULL
+            OR LOWER(e.title) LIKE LOWER(CONCAT('%', :query, '%'))
+            OR LOWER(e.text) LIKE LOWER(CONCAT('%', :query, '%'))
+        )
+        AND (
+            :title IS NULL
+            OR LOWER(e.title) LIKE LOWER(CONCAT('%', :title, '%'))
+        )
+        AND (
+            :text IS NULL
+            OR LOWER(e.text) LIKE LOWER(CONCAT('%', :text, '%'))
+        )
+        AND (
+            :tag IS NULL
+            OR LOWER(t.name) LIKE LOWER(CONCAT('%', :tag, '%'))
+        )
+        AND (
+            :genre IS NULL
+            OR e.genre.name = :genre
+        )
+        AND (
+            :favorite IS NULL
+            OR e.isFavorite = :favorite
+        )
+        AND (
+            :dateFrom IS NULL
+            OR e.createdAt >= :dateFrom
+        )
+        AND (
+            :dateTo IS NULL
+            OR e.createdAt < :dateTo
+        )
+        """)
+    Page<Entry> findFiltered(
+            @Param("userId") Long userId,
+            @Param("query") String query,
+            @Param("title") String title,
+            @Param("text") String text,
+            @Param("tag") String tag,
+            @Param("genre") String genre,
+            @Param("favorite") Boolean favorite,
+            @Param("dateFrom") LocalDateTime dateFrom,
+            @Param("dateTo") LocalDateTime dateTo,
+            Pageable pageable
+    );
+
+    @Query("""
+        SELECT e FROM Entry e
+        WHERE e.user.id = :userId
+        AND e.createdAt >= :dateFrom
+        AND e.createdAt < :dateTo
+        ORDER BY e.createdAt DESC
+        """)
+    List<Entry> findByUserIdBetweenDates(
+            @Param("userId") Long userId,
+            @Param("dateFrom") LocalDateTime dateFrom,
+            @Param("dateTo") LocalDateTime dateTo
     );
 }

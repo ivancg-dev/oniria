@@ -1,13 +1,21 @@
 package com.oniria.oniria_api.controller;
 
-import com.oniria.oniria_api.dto.RegisterRequest;
+import com.oniria.oniria_api.dto.*;
 import com.oniria.oniria_api.model.User;
 import com.oniria.oniria_api.repository.UserRepository;
+import com.oniria.oniria_api.security.AuthTokenFilter;
+import com.oniria.oniria_api.security.AuthTokenService;
+import com.oniria.oniria_api.security.AuthenticatedUser;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
-import com.oniria.oniria_api.dto.LoginRequest;
+
+import java.util.Locale;
 
 @RestController
 @RequiredArgsConstructor
@@ -16,39 +24,69 @@ public class AuthController {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AuthTokenService authTokenService;
+    private final ApiMapper apiMapper;
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequest request) {
+    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request) {
+        String email = normalizeEmail(request.getEmail());
 
-        if (userRepository.existsByEmail(request.getEmail())) {
-            return ResponseEntity.badRequest().body("Email already exists");
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new ApiError("Email already exists"));
         }
 
         User user = User.builder()
-                .name(request.getName())
-                .email(request.getEmail())
+                .name(request.getName().trim())
+                .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .build();
 
         User savedUser = userRepository.save(user);
 
-        return ResponseEntity.ok(savedUser);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(apiMapper.toUserResponse(savedUser));
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
-
-        User user = userRepository.findByEmail(request.getEmail())
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
+        User user = userRepository.findByEmailIgnoreCase(normalizeEmail(request.getEmail()))
                 .orElse(null);
 
-        if (user == null) {
-            return ResponseEntity.badRequest().body("Invalid credentials");
+        if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiError("Invalid credentials"));
         }
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            return ResponseEntity.badRequest().body("Invalid credentials");
+        String token = authTokenService.issueToken(user);
+
+        return ResponseEntity.ok(
+                new AuthResponse(token, apiMapper.toUserResponse(user))
+        );
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<?> me(@AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
+        return userRepository.findById(authenticatedUser.id())
+                .map(apiMapper::toUserResponse)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader
+    ) {
+        String rawToken = AuthTokenFilter.extractBearerToken(authorizationHeader);
+
+        if (rawToken != null) {
+            authTokenService.revokeToken(rawToken);
         }
 
-        return ResponseEntity.ok(user);
+        return ResponseEntity.noContent().build();
+    }
+
+    private String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
     }
 }

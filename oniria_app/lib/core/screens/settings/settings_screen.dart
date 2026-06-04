@@ -1,51 +1,128 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:oniria_app/l10n/app_localizations.dart';
-import 'package:oniria_app/core/screens/auth/login_screen.dart';
-import 'package:oniria_app/core/services/session_service.dart';
-import 'package:oniria_app/core/theme/app_colors.dart';
-import 'package:oniria_app/main.dart';
+
+import '../../models/app_user.dart';
+import '../../services/app_lock_service.dart';
+import '../../services/api_service.dart';
+import '../../theme/app_colors.dart';
+import '../../widgets/language_selector.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  final AppUser user;
+
+  const SettingsScreen({super.key, required this.user});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  String userName = '';
-  String userEmail = '';
+  bool _isLoggingOut = false;
+  bool _isLoadingSecurity = true;
+  bool _appLockEnabled = false;
+  bool _biometricAvailable = false;
+  bool _biometricEnabled = false;
 
   @override
   void initState() {
     super.initState();
-    loadUser();
+    _loadSecuritySettings();
   }
 
-  Future<void> loadUser() async {
-    final name = await SessionService.getUserName();
-    final email = await SessionService.getUserEmail();
+  Future<void> _loadSecuritySettings() async {
+    final appLockEnabled = await AppLockService.instance.isEnabled();
+    final biometricAvailable = await AppLockService.instance
+        .isBiometricAvailable();
+    final biometricEnabled = await AppLockService.instance.isBiometricEnabled();
 
-    setState(() {
-      userName = name ?? '';
-      userEmail = email ?? '';
-    });
-  }
-
-  Future<void> logout(BuildContext context) async {
-    await SessionService.logout();
-
-    if (!context.mounted) {
+    if (!mounted) {
       return;
     }
 
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const LoginScreen(),
-      ),
-          (_) => false,
+    setState(() {
+      _appLockEnabled = appLockEnabled;
+      _biometricAvailable = biometricAvailable;
+      _biometricEnabled = biometricEnabled;
+      _isLoadingSecurity = false;
+    });
+  }
+
+  Future<void> _logout() async {
+    if (_isLoggingOut) {
+      return;
+    }
+
+    setState(() {
+      _isLoggingOut = true;
+    });
+
+    await ApiService.instance.logout();
+
+    if (mounted) {
+      setState(() {
+        _isLoggingOut = false;
+      });
+    }
+  }
+
+  Future<void> _setPin() async {
+    final pin = await showDialog<String>(
+      context: context,
+      builder: (_) => const _PinSetupDialog(),
     );
+
+    if (!mounted || pin == null) {
+      return;
+    }
+
+    await AppLockService.instance.setupPin(pin);
+    if (!mounted) {
+      return;
+    }
+    await _loadSecuritySettings();
+  }
+
+  Future<void> _disablePin() async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppColors.card,
+          title: Text(l10n.disableAppLock),
+          content: Text(l10n.disableAppLockMessage),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(l10n.cancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l10n.disable),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted || confirmed != true) {
+      return;
+    }
+
+    await AppLockService.instance.disable();
+    if (!mounted) {
+      return;
+    }
+    await _loadSecuritySettings();
+  }
+
+  Future<void> _toggleBiometrics(bool enabled) async {
+    await AppLockService.instance.setBiometricEnabled(enabled);
+    if (!mounted) {
+      return;
+    }
+    await _loadSecuritySettings();
   }
 
   @override
@@ -53,83 +130,217 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final l10n = AppLocalizations.of(context)!;
 
     return SafeArea(
-      child: Padding(
+      child: ListView(
         padding: const EdgeInsets.all(26),
-        child: ListView(
-          children: [
-            Text(
-              l10n.settings,
-              style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                color: AppColors.gold,
-                fontWeight: FontWeight.bold,
-              ),
+        children: [
+          Text(
+            l10n.settings,
+            style: Theme.of(context).textTheme.displayMedium?.copyWith(
+              color: AppColors.gold,
+              fontWeight: FontWeight.bold,
             ),
-            const SizedBox(height: 8),
-            Text(
-              l10n.languageAndAccount,
-              style: const TextStyle(
-                color: AppColors.mutedText,
-                fontSize: 18,
-              ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            l10n.languageAndAccount,
+            style: const TextStyle(color: AppColors.mutedText, fontSize: 18),
+          ),
+          const SizedBox(height: 32),
+          _SettingsCard(
+            title: l10n.account,
+            child: Column(
+              children: [
+                _InfoRow(
+                  icon: Icons.person_outline,
+                  label: l10n.nameLabel,
+                  value: widget.user.name,
+                ),
+                const SizedBox(height: 16),
+                _InfoRow(
+                  icon: Icons.alternate_email,
+                  label: l10n.emailLabel,
+                  value: widget.user.email,
+                ),
+              ],
             ),
-            const SizedBox(height: 32),
-            _SettingsCard(
-              title: l10n.account,
-              child: Column(
-                children: [
-                  _InfoRow(
-                    icon: Icons.person_outline,
-                    label: l10n.nameLabel,
-                    value: userName,
+          ),
+          const SizedBox(height: 18),
+          _SettingsCard(
+            title: l10n.language,
+            child: const LanguageSelector(expanded: true),
+          ),
+          const SizedBox(height: 18),
+          _SettingsCard(
+            title: l10n.security,
+            child: _isLoadingSecurity
+                ? const LinearProgressIndicator()
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        _appLockEnabled
+                            ? l10n.appLockEnabled
+                            : l10n.appLockDisabled,
+                        style: const TextStyle(color: AppColors.mutedText),
+                      ),
+                      const SizedBox(height: 14),
+                      ElevatedButton.icon(
+                        onPressed: _setPin,
+                        icon: const Icon(Icons.pin_outlined),
+                        label: Text(
+                          _appLockEnabled ? l10n.changePin : l10n.enablePin,
+                        ),
+                      ),
+                      if (_appLockEnabled) ...[
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: _disablePin,
+                          icon: const Icon(Icons.lock_open_outlined),
+                          label: Text(l10n.disableAppLock),
+                        ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: _biometricEnabled,
+                          title: Text(l10n.biometricUnlock),
+                          subtitle: Text(
+                            _biometricAvailable
+                                ? l10n.biometricUnlockDescription
+                                : l10n.biometricUnavailable,
+                          ),
+                          onChanged: _biometricAvailable
+                              ? _toggleBiometrics
+                              : null,
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  _InfoRow(
-                    icon: Icons.alternate_email,
-                    label: l10n.emailLabel,
-                    value: userEmail,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            _SettingsCard(
-              title: l10n.language,
-              child: Row(
-                children: [
-                  _LanguageButton(
-                    label: 'ES',
-                    locale: const Locale('es'),
-                  ),
-                  const SizedBox(width: 12),
-                  _LanguageButton(
-                    label: 'EN',
-                    locale: const Locale('en'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            _SettingsCard(
-              title: l10n.logout,
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    logout(context);
-                  },
-                  icon: const Icon(Icons.logout),
-                  label: Text(l10n.logout),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.gold,
-                    side: const BorderSide(color: AppColors.gold),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
+          ),
+          const SizedBox(height: 18),
+          _SettingsCard(
+            title: l10n.logout,
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _isLoggingOut ? null : _logout,
+                icon: _isLoggingOut
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.logout),
+                label: Text(l10n.logout),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.gold,
+                  side: const BorderSide(color: AppColors.gold),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
               ),
+            ),
+          ),
+          const SizedBox(height: 100),
+        ],
+      ),
+    );
+  }
+}
+
+class _PinSetupDialog extends StatefulWidget {
+  const _PinSetupDialog();
+
+  @override
+  State<_PinSetupDialog> createState() => _PinSetupDialogState();
+}
+
+class _PinSetupDialogState extends State<_PinSetupDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _pinController = TextEditingController();
+  final _confirmController = TextEditingController();
+
+  @override
+  void dispose() {
+    _pinController.dispose();
+    _confirmController.dispose();
+    super.dispose();
+  }
+
+  String? _validatePin(String? value) {
+    final l10n = AppLocalizations.of(context)!;
+    if (value == null || !RegExp(r'^\d{4}$').hasMatch(value)) {
+      return l10n.pinMustHaveFourDigits;
+    }
+
+    return null;
+  }
+
+  String? _validateConfirmation(String? value) {
+    final l10n = AppLocalizations.of(context)!;
+    final pinError = _validatePin(value);
+    if (pinError != null) {
+      return pinError;
+    }
+
+    if (value != _pinController.text) {
+      return l10n.pinsDoNotMatch;
+    }
+
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return AlertDialog(
+      backgroundColor: AppColors.card,
+      title: Text(l10n.createPin),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _pinController,
+              autofocus: true,
+              obscureText: true,
+              maxLength: 4,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(
+                labelText: l10n.enterPin,
+                counterText: '',
+              ),
+              validator: _validatePin,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _confirmController,
+              obscureText: true,
+              maxLength: 4,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(
+                labelText: l10n.confirmPin,
+                counterText: '',
+              ),
+              validator: _validateConfirmation,
             ),
           ],
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.pop(context, _pinController.text);
+            }
+          },
+          child: Text(l10n.save),
+        ),
+      ],
     );
   }
 }
@@ -138,10 +349,7 @@ class _SettingsCard extends StatelessWidget {
   final String title;
   final Widget child;
 
-  const _SettingsCard({
-    required this.title,
-    required this.child,
-  });
+  const _SettingsCard({required this.title, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -150,9 +358,7 @@ class _SettingsCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: AppColors.gold.withOpacity(0.14),
-        ),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.14)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -188,10 +394,7 @@ class _InfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(
-          icon,
-          color: AppColors.gold,
-        ),
+        Icon(icon, color: AppColors.gold),
         const SizedBox(width: 14),
         Expanded(
           child: Column(
@@ -205,39 +408,14 @@ class _InfoRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
+              SelectableText(
                 value,
-                style: const TextStyle(
-                  color: AppColors.text,
-                  fontSize: 17,
-                ),
+                style: const TextStyle(color: AppColors.text, fontSize: 17),
               ),
             ],
           ),
         ),
       ],
-    );
-  }
-}
-
-class _LanguageButton extends StatelessWidget {
-  final String label;
-  final Locale locale;
-
-  const _LanguageButton({
-    required this.label,
-    required this.locale,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: ElevatedButton(
-        onPressed: () {
-          OniriaApp.setLocale(locale);
-        },
-        child: Text(label),
-      ),
     );
   }
 }

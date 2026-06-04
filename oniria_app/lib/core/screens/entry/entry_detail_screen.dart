@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:oniria_app/l10n/app_localizations.dart';
 
-import 'package:oniria_app/core/services/api_service.dart';
-import 'package:oniria_app/core/theme/app_colors.dart';
+import '../../models/entry.dart';
+import '../../services/api_exception.dart';
+import '../../services/api_service.dart';
+import '../../state/entry_store.dart';
+import '../../theme/app_colors.dart';
+import '../../utils/localization_utils.dart';
+import '../../widgets/authenticated_image.dart';
 import 'entry_form_screen.dart';
 
 class EntryDetailScreen extends StatefulWidget {
-  final dynamic entry;
+  final Entry entry;
+  final EntryStore store;
 
   const EntryDetailScreen({
     super.key,
     required this.entry,
+    required this.store,
   });
 
   @override
@@ -17,262 +25,286 @@ class EntryDetailScreen extends StatefulWidget {
 }
 
 class _EntryDetailScreenState extends State<EntryDetailScreen> {
-  late dynamic entry;
+  late Entry _entry;
+  bool _isTogglingFavorite = false;
+  bool _isDeleting = false;
+  bool _isOpeningEditor = false;
 
   @override
   void initState() {
     super.initState();
-    entry = widget.entry;
+    _entry = widget.entry;
+    widget.store.addListener(_syncEntry);
   }
 
-  String getGenreName() {
-    final genre = entry['genre'];
+  @override
+  void dispose() {
+    widget.store.removeListener(_syncEntry);
+    super.dispose();
+  }
 
-    if (genre == null) {
-      return 'Unknown';
+  void _syncEntry() {
+    final updated = widget.store.findById(_entry.id);
+    if (updated != null && mounted) {
+      setState(() {
+        _entry = updated;
+      });
     }
-
-    return genre['name'] ?? 'Unknown';
   }
 
-  List<dynamic> getTags() {
-    final tags = entry['tags'];
-
-    if (tags == null) {
-      return [];
-    }
-
-    return tags;
-  }
-
-  Future<void> toggleFavorite() async {
-    final updatedEntry = await ApiService.toggleFavorite(entry['id']);
-
-    if (updatedEntry == null) {
+  Future<void> _toggleFavorite() async {
+    if (_isTogglingFavorite) {
       return;
     }
 
     setState(() {
-      entry = updatedEntry;
+      _isTogglingFavorite = true;
     });
+
+    try {
+      final updated = await widget.store.toggleFavorite(_entry.id);
+      if (mounted) {
+        setState(() {
+          _entry = updated;
+        });
+      }
+    } on ApiException catch (exception) {
+      _showError(exception);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isTogglingFavorite = false;
+        });
+      }
+    }
   }
 
-  Future<void> deleteEntry(BuildContext context) async {
+  Future<void> _deleteEntry() async {
+    if (_isDeleting) {
+      return;
+    }
+
+    final l10n = AppLocalizations.of(context)!;
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: AppColors.card,
-          title: const Text('Delete entry?'),
-          content: const Text('This action cannot be undone.'),
+          title: Text(l10n.deleteEntryQuestion),
+          content: Text(l10n.deleteEntryWarning),
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.pop(context, false);
-              },
-              child: const Text('Cancel'),
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(l10n.cancel),
             ),
             TextButton(
-              onPressed: () {
-                Navigator.pop(context, true);
-              },
-              child: const Text('Delete'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l10n.delete),
             ),
           ],
         );
       },
     );
 
-    if (confirm != true) {
+    if (confirm != true || !mounted) {
       return;
     }
 
-    final success = await ApiService.deleteEntry(entry['id']);
+    setState(() {
+      _isDeleting = true;
+    });
 
-    if (!context.mounted) {
+    try {
+      final imageUrl = _entry.imageUrl;
+      await widget.store.deleteEntry(_entry.id);
+      if (imageUrl != null) {
+        try {
+          await ApiService.instance.deleteImage(imageUrl);
+        } on ApiException {
+          // Entry deletion succeeded; image cleanup is best effort.
+        }
+      }
+      if (!mounted) {
+        return;
+      }
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.entryDeleted)));
+      Navigator.pop(context, true);
+    } on ApiException catch (exception) {
+      _showError(exception);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isDeleting = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _editEntry() async {
+    if (_isOpeningEditor) {
+      return;
+    }
+
+    setState(() {
+      _isOpeningEditor = true;
+    });
+
+    final updated = await Navigator.push<Entry>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => EntryFormScreen(store: widget.store, entry: _entry),
+      ),
+    );
+
+    if (mounted) {
+      setState(() {
+        _isOpeningEditor = false;
+        if (updated != null) {
+          _entry = updated;
+        }
+      });
+    }
+  }
+
+  void _showError(ApiException exception) {
+    if (!mounted) {
       return;
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          success ? 'Entry deleted' : 'Error deleting entry',
-        ),
-      ),
+      SnackBar(content: Text(localizedApiError(context, exception))),
     );
-
-    if (success) {
-      Navigator.pop(context, true);
-    }
-  }
-
-  Future<void> editEntry(BuildContext context) async {
-    final updated = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => EntryFormScreen(entry: entry),
-      ),
-    );
-
-    if (!context.mounted) {
-      return;
-    }
-
-    if (updated == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Entry updated'),
-        ),
-      );
-
-      Navigator.pop(context, true);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final tags = getTags();
-    final isFavorite = entry['isFavorite'] == true;
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppColors.background,
         foregroundColor: AppColors.gold,
         elevation: 0,
-        title: const Text('Entry'),
+        title: Text(l10n.entry),
         actions: [
           IconButton(
-            icon: Icon(
-              isFavorite ? Icons.star : Icons.star_border,
-            ),
-            onPressed: toggleFavorite,
+            tooltip: l10n.favorites,
+            icon: _isTogglingFavorite
+                ? const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(_entry.isFavorite ? Icons.star : Icons.star_border),
+            onPressed: _isTogglingFavorite ? null : _toggleFavorite,
           ),
           IconButton(
+            tooltip: l10n.editEntry,
             icon: const Icon(Icons.edit_outlined),
-            onPressed: () {
-              editEntry(context);
-            },
+            onPressed: _isOpeningEditor || _isDeleting ? null : _editEntry,
           ),
           IconButton(
-            icon: const Icon(Icons.delete_outline),
-            onPressed: () {
-              deleteEntry(context);
-            },
+            tooltip: l10n.delete,
+            icon: _isDeleting
+                ? const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.delete_outline),
+            onPressed: _isDeleting ? null : _deleteEntry,
           ),
         ],
       ),
       body: SafeArea(
-        child: Padding(
+        child: ListView(
           padding: const EdgeInsets.all(26),
-          child: ListView(
-            children: [
-              Text(
-                entry['title'] ?? '',
-                style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                  color: AppColors.gold,
-                  fontWeight: FontWeight.bold,
-                ),
+          children: [
+            Text(
+              _entry.title,
+              style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                color: AppColors.gold,
+                fontWeight: FontWeight.bold,
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Text(
-                    getGenreName(),
-                    style: const TextStyle(
-                      color: AppColors.mutedText,
-                      fontSize: 16,
-                    ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text(
+                  genreDisplayName(l10n, _entry.genre.name),
+                  style: const TextStyle(
+                    color: AppColors.mutedText,
+                    fontSize: 16,
                   ),
-                  if (isFavorite) ...[
-                    const SizedBox(width: 10),
-                    const Icon(
-                      Icons.star,
-                      color: AppColors.gold,
-                      size: 18,
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 18),
-
-              if (tags.isNotEmpty)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: tags.map((tag) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.card,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: AppColors.gold.withOpacity(0.18),
-                        ),
-                      ),
-                      child: Text(
-                        tag['name'] ?? '',
-                        style: const TextStyle(
-                          color: AppColors.goldLight,
-                        ),
-                      ),
-                    );
-                  }).toList(),
                 ),
-
-              if (entry['imageUrl'] != null) ...[
-                const SizedBox(height: 24),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(22),
-                  child: Image.network(
-                    'http://10.0.2.2:8089${entry['imageUrl']}',
-                    width: double.infinity,
-                    height: 240,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) {
+                if (_entry.isFavorite) ...[
+                  const SizedBox(width: 10),
+                  const Icon(Icons.star, color: AppColors.gold, size: 18),
+                ],
+              ],
+            ),
+            if (_entry.tags.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _entry.tags
+                    .map((tag) {
                       return Container(
-                        height: 240,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.card,
-                          borderRadius: BorderRadius.circular(22),
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.broken_image_outlined,
-                            color: AppColors.gold,
-                            size: 40,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: AppColors.gold.withValues(alpha: 0.18),
                           ),
                         ),
+                        child: Text(
+                          tag.name,
+                          style: const TextStyle(color: AppColors.goldLight),
+                        ),
                       );
-                    },
-                  ),
-                ),
-              ],
-
-              const SizedBox(height: 28),
-
-              Container(
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: AppColors.gold.withOpacity(0.12),
-                  ),
-                ),
-                child: Text(
-                  entry['text'] ?? '',
-                  style: const TextStyle(
-                    color: AppColors.text,
-                    fontSize: 18,
-                    height: 1.5,
-                  ),
+                    })
+                    .toList(growable: false),
+              ),
+            ],
+            if (_entry.imageUrl != null) ...[
+              const SizedBox(height: 24),
+              Semantics(
+                image: true,
+                label: _entry.title,
+                child: AuthenticatedImage(
+                  path: _entry.imageUrl!,
+                  width: double.infinity,
+                  height: 240,
+                  borderRadius: BorderRadius.circular(22),
                 ),
               ),
             ],
-          ),
+            const SizedBox(height: 28),
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: AppColors.gold.withValues(alpha: 0.12),
+                ),
+              ),
+              child: SelectableText(
+                _entry.text,
+                style: const TextStyle(
+                  color: AppColors.text,
+                  fontSize: 18,
+                  height: 1.5,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

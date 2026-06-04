@@ -1,5 +1,7 @@
 package com.oniria.oniria_api.controller;
 
+import com.oniria.oniria_api.dto.ApiMapper;
+import com.oniria.oniria_api.dto.GenreResponse;
 import com.oniria.oniria_api.model.Genre;
 import com.oniria.oniria_api.repository.GenreRepository;
 import lombok.RequiredArgsConstructor;
@@ -15,9 +17,13 @@ import java.util.List;
 public class GenreController {
 
     private final GenreRepository genreRepository;
+    private final ApiMapper apiMapper;
 
     @GetMapping
-    public List<Genre> getAllGenres() {
-        return genreRepository.findAll();
+    public List<GenreResponse> getAllGenres() {
+        return genreRepository.findAll()
+                .stream()
+                .map(apiMapper::toGenreResponse)
+                .toList();
     }
 }

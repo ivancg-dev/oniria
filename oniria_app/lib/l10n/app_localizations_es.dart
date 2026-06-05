@@ -407,6 +407,45 @@ class AppLocalizationsEs extends AppLocalizations {
   String get anotherPrompt => 'Otra pregunta';
 
   @override
+  String get reminders => 'Recordatorios';
+
+  @override
+  String get reminderDescription =>
+      'Activa un aviso diario para recordar escribir una entrada.';
+
+  @override
+  String get dailyReminder => 'Recordatorio diario';
+
+  @override
+  String get reminderDisabled => 'Desactivado';
+
+  @override
+  String reminderAt(String time) {
+    return 'Te recordare a las $time';
+  }
+
+  @override
+  String get chooseReminderTime => 'Elegir hora';
+
+  @override
+  String get reminderPermissionDenied =>
+      'No se pudo activar. Revisa los permisos de notificaciones.';
+
+  @override
+  String get reminderUpdated => 'Recordatorio actualizado.';
+
+  @override
+  String get reminderNotificationTitle => 'Oniria';
+
+  @override
+  String get reminderNotificationBody =>
+      'Es un buen momento para escribir en tu diario.';
+
+  @override
+  String get remindersUnsupported =>
+      'Los recordatorios locales estan disponibles en Android, iOS y macOS.';
+
+  @override
   String get security => 'Seguridad';
 
   @override

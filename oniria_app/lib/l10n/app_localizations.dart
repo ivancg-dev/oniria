@@ -872,6 +872,72 @@ abstract class AppLocalizations {
   /// **'Another question'**
   String get anotherPrompt;
 
+  /// No description provided for @reminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get reminders;
+
+  /// No description provided for @reminderDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable a daily reminder to write a new entry.'**
+  String get reminderDescription;
+
+  /// No description provided for @dailyReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily reminder'**
+  String get dailyReminder;
+
+  /// No description provided for @reminderDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get reminderDisabled;
+
+  /// No description provided for @reminderAt.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ll remind you at {time}'**
+  String reminderAt(String time);
+
+  /// No description provided for @chooseReminderTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose time'**
+  String get chooseReminderTime;
+
+  /// No description provided for @reminderPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not enable it. Check notification permissions.'**
+  String get reminderPermissionDenied;
+
+  /// No description provided for @reminderUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder updated.'**
+  String get reminderUpdated;
+
+  /// No description provided for @reminderNotificationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Oniria'**
+  String get reminderNotificationTitle;
+
+  /// No description provided for @reminderNotificationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a good moment to write in your journal.'**
+  String get reminderNotificationBody;
+
+  /// No description provided for @remindersUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Local reminders are available on Android, iOS and macOS.'**
+  String get remindersUnsupported;
+
   /// No description provided for @security.
   ///
   /// In en, this message translates to:

@@ -404,6 +404,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get anotherPrompt => 'Another question';
 
   @override
+  String get reminders => 'Reminders';
+
+  @override
+  String get reminderDescription =>
+      'Enable a daily reminder to write a new entry.';
+
+  @override
+  String get dailyReminder => 'Daily reminder';
+
+  @override
+  String get reminderDisabled => 'Disabled';
+
+  @override
+  String reminderAt(String time) {
+    return 'I\'ll remind you at $time';
+  }
+
+  @override
+  String get chooseReminderTime => 'Choose time';
+
+  @override
+  String get reminderPermissionDenied =>
+      'Could not enable it. Check notification permissions.';
+
+  @override
+  String get reminderUpdated => 'Reminder updated.';
+
+  @override
+  String get reminderNotificationTitle => 'Oniria';
+
+  @override
+  String get reminderNotificationBody =>
+      'This is a good moment to write in your journal.';
+
+  @override
+  String get remindersUnsupported =>
+      'Local reminders are available on Android, iOS and macOS.';
+
+  @override
   String get security => 'Security';
 
   @override

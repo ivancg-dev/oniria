@@ -5,6 +5,7 @@ import 'package:oniria_app/l10n/app_localizations.dart';
 
 import '../../models/entry.dart';
 import '../../models/entry_filters.dart';
+import '../../models/genre.dart';
 import '../../services/api_exception.dart';
 import '../../services/api_service.dart';
 import '../../services/export_service.dart';
@@ -97,197 +98,31 @@ class _EntriesScreenState extends State<EntriesScreen> {
   }
 
   Future<void> _openAdvancedFilters() async {
-    final l10n = AppLocalizations.of(context)!;
-    final filters = widget.store.filters;
-    final titleController = TextEditingController(text: filters.title);
-    final textController = TextEditingController(text: filters.text);
-    final tagController = TextEditingController(text: filters.tag);
-    String? selectedGenre = filters.genre;
-    bool favoritesOnly = filters.favoritesOnly;
-    DateTime? dateFrom = filters.dateFrom;
-    DateTime? dateTo = filters.dateTo;
-
-    await showModalBottomSheet<void>(
+    final result = await showModalBottomSheet<_AdvancedFiltersResult>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.card,
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            Future<void> pickDate({
-              required DateTime? initialDate,
-              required ValueChanged<DateTime?> onPicked,
-            }) async {
-              final now = DateTime.now();
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: initialDate ?? now,
-                firstDate: DateTime(2000),
-                lastDate: DateTime(now.year + 5),
-              );
-
-              if (!context.mounted) {
-                return;
-              }
-
-              if (picked != null) {
-                setSheetState(() => onPicked(picked));
-              }
-            }
-
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  22,
-                  22,
-                  22,
-                  MediaQuery.viewInsetsOf(context).bottom + 22,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        l10n.advancedFilters,
-                        style: const TextStyle(
-                          color: AppColors.gold,
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      TextField(
-                        controller: titleController,
-                        decoration: InputDecoration(
-                          labelText: l10n.titleContains,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: textController,
-                        decoration: InputDecoration(
-                          labelText: l10n.textContains,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: tagController,
-                        decoration: InputDecoration(
-                          labelText: l10n.tagContains,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String?>(
-                        initialValue: selectedGenre,
-                        dropdownColor: AppColors.card,
-                        decoration: InputDecoration(labelText: l10n.genre),
-                        items: [
-                          DropdownMenuItem<String?>(
-                            value: null,
-                            child: Text(l10n.all),
-                          ),
-                          ...widget.store.genres.map(
-                            (genre) => DropdownMenuItem<String?>(
-                              value: genre.name,
-                              child: Text(genreDisplayName(l10n, genre.name)),
-                            ),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          setSheetState(() {
-                            selectedGenre = value;
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      SwitchListTile(
-                        value: favoritesOnly,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(l10n.favorites),
-                        onChanged: (value) {
-                          setSheetState(() {
-                            favoritesOnly = value;
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _DateFilterButton(
-                              label: l10n.dateFrom,
-                              value: dateFrom,
-                              onPressed: () => pickDate(
-                                initialDate: dateFrom,
-                                onPicked: (value) => dateFrom = value,
-                              ),
-                              onClear: dateFrom == null
-                                  ? null
-                                  : () => setSheetState(() {
-                                      dateFrom = null;
-                                    }),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _DateFilterButton(
-                              label: l10n.dateTo,
-                              value: dateTo,
-                              onPressed: () => pickDate(
-                                initialDate: dateTo,
-                                onPicked: (value) => dateTo = value,
-                              ),
-                              onClear: dateTo == null
-                                  ? null
-                                  : () => setSheetState(() {
-                                      dateTo = null;
-                                    }),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      ElevatedButton(
-                        onPressed: () async {
-                          final title = titleController.text;
-                          final text = textController.text;
-                          final tag = tagController.text;
-                          final genre = selectedGenre;
-                          final favorite = favoritesOnly;
-                          final from = dateFrom;
-                          final to = dateTo;
-
-                          Navigator.pop(sheetContext);
-                          if (!mounted) {
-                            return;
-                          }
-
-                          await widget.store.setFilters(
-                            title: title,
-                            text: text,
-                            tag: tag,
-                            genre: genre,
-                            favoritesOnly: favorite,
-                            dateFrom: from,
-                            dateTo: to,
-                          );
-                        },
-                        child: Text(l10n.applyFilters),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
+      builder: (_) {
+        return _AdvancedFiltersSheet(
+          filters: widget.store.filters,
+          genres: widget.store.genres,
         );
       },
     );
 
-    titleController.dispose();
-    textController.dispose();
-    tagController.dispose();
+    if (!mounted || result == null) {
+      return;
+    }
+
+    await widget.store.setFilters(
+      title: result.title,
+      text: result.text,
+      tag: result.tag,
+      genre: result.genre,
+      favoritesOnly: result.favoritesOnly,
+      dateFrom: result.dateFrom,
+      dateTo: result.dateTo,
+    );
   }
 
   Future<void> _exportEntries() async {
@@ -789,6 +624,223 @@ class _ExportChoice {
   final ExportFormat format;
 
   const _ExportChoice({required this.scope, required this.format});
+}
+
+class _AdvancedFiltersResult {
+  final String title;
+  final String text;
+  final String tag;
+  final String? genre;
+  final bool favoritesOnly;
+  final DateTime? dateFrom;
+  final DateTime? dateTo;
+
+  const _AdvancedFiltersResult({
+    required this.title,
+    required this.text,
+    required this.tag,
+    required this.genre,
+    required this.favoritesOnly,
+    required this.dateFrom,
+    required this.dateTo,
+  });
+}
+
+class _AdvancedFiltersSheet extends StatefulWidget {
+  final EntryFilters filters;
+  final List<Genre> genres;
+
+  const _AdvancedFiltersSheet({required this.filters, required this.genres});
+
+  @override
+  State<_AdvancedFiltersSheet> createState() => _AdvancedFiltersSheetState();
+}
+
+class _AdvancedFiltersSheetState extends State<_AdvancedFiltersSheet> {
+  late final TextEditingController _titleController;
+  late final TextEditingController _textController;
+  late final TextEditingController _tagController;
+  String? _selectedGenre;
+  late bool _favoritesOnly;
+  DateTime? _dateFrom;
+  DateTime? _dateTo;
+
+  @override
+  void initState() {
+    super.initState();
+    final filters = widget.filters;
+    _titleController = TextEditingController(text: filters.title);
+    _textController = TextEditingController(text: filters.text);
+    _tagController = TextEditingController(text: filters.tag);
+    _selectedGenre = filters.genre;
+    _favoritesOnly = filters.favoritesOnly;
+    _dateFrom = filters.dateFrom;
+    _dateTo = filters.dateTo;
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _textController.dispose();
+    _tagController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate({required bool from}) async {
+    final now = DateTime.now();
+    final initialDate = from ? _dateFrom : _dateTo;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate ?? now,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(now.year + 5),
+    );
+
+    if (!mounted || picked == null) {
+      return;
+    }
+
+    setState(() {
+      final normalized = DateTime(picked.year, picked.month, picked.day);
+      if (from) {
+        _dateFrom = normalized;
+      } else {
+        _dateTo = normalized;
+      }
+    });
+  }
+
+  void _applyFilters() {
+    Navigator.pop(
+      context,
+      _AdvancedFiltersResult(
+        title: _titleController.text,
+        text: _textController.text,
+        tag: _tagController.text,
+        genre: _selectedGenre,
+        favoritesOnly: _favoritesOnly,
+        dateFrom: _dateFrom,
+        dateTo: _dateTo,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          22,
+          22,
+          22,
+          MediaQuery.viewInsetsOf(context).bottom + 22,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.advancedFilters,
+                style: const TextStyle(
+                  color: AppColors.gold,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 18),
+              TextField(
+                controller: _titleController,
+                decoration: InputDecoration(labelText: l10n.titleContains),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _textController,
+                decoration: InputDecoration(labelText: l10n.textContains),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _tagController,
+                decoration: InputDecoration(labelText: l10n.tagContains),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String?>(
+                initialValue: _selectedGenre,
+                dropdownColor: AppColors.card,
+                decoration: InputDecoration(labelText: l10n.genre),
+                items: [
+                  DropdownMenuItem<String?>(value: null, child: Text(l10n.all)),
+                  ...widget.genres.map(
+                    (genre) => DropdownMenuItem<String?>(
+                      value: genre.name,
+                      child: Text(genreDisplayName(l10n, genre.name)),
+                    ),
+                  ),
+                ],
+                onChanged: (value) {
+                  setState(() {
+                    _selectedGenre = value;
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              SwitchListTile(
+                value: _favoritesOnly,
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.favorites),
+                onChanged: (value) {
+                  setState(() {
+                    _favoritesOnly = value;
+                  });
+                },
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _DateFilterButton(
+                      label: l10n.dateFrom,
+                      value: _dateFrom,
+                      onPressed: () => _pickDate(from: true),
+                      onClear: _dateFrom == null
+                          ? null
+                          : () {
+                              setState(() {
+                                _dateFrom = null;
+                              });
+                            },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _DateFilterButton(
+                      label: l10n.dateTo,
+                      value: _dateTo,
+                      onPressed: () => _pickDate(from: false),
+                      onClear: _dateTo == null
+                          ? null
+                          : () {
+                              setState(() {
+                                _dateTo = null;
+                              });
+                            },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: _applyFilters,
+                child: Text(l10n.applyFilters),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _ScopeOption extends StatelessWidget {

@@ -6,12 +6,14 @@ import 'package:oniria_app/l10n/app_localizations.dart';
 
 import 'core/screens/splash_screen.dart';
 import 'core/services/api_service.dart';
+import 'core/services/reminder_service.dart';
 import 'core/services/session_service.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await ReminderService.instance.initialize();
   final configurationError = ApiService.validateConfiguration();
 
   runApp(

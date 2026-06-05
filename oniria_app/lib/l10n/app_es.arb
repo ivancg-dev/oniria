@@ -142,6 +142,24 @@
   "discardDraft": "Descartar borrador",
   "inspirationPrompt": "Idea para escribir",
   "anotherPrompt": "Otra pregunta",
+  "reminders": "Recordatorios",
+  "reminderDescription": "Activa un aviso diario para recordar escribir una entrada.",
+  "dailyReminder": "Recordatorio diario",
+  "reminderDisabled": "Desactivado",
+  "reminderAt": "Te recordare a las {time}",
+  "@reminderAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chooseReminderTime": "Elegir hora",
+  "reminderPermissionDenied": "No se pudo activar. Revisa los permisos de notificaciones.",
+  "reminderUpdated": "Recordatorio actualizado.",
+  "reminderNotificationTitle": "Oniria",
+  "reminderNotificationBody": "Es un buen momento para escribir en tu diario.",
+  "remindersUnsupported": "Los recordatorios locales estan disponibles en Android, iOS y macOS.",
   "security": "Seguridad",
   "appLockEnabled": "La protección con PIN está activada.",
   "appLockDisabled": "Activa un PIN para proteger tus textos personales.",

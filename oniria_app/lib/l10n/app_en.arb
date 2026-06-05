@@ -142,6 +142,24 @@
   "discardDraft": "Discard draft",
   "inspirationPrompt": "Writing idea",
   "anotherPrompt": "Another question",
+  "reminders": "Reminders",
+  "reminderDescription": "Enable a daily reminder to write a new entry.",
+  "dailyReminder": "Daily reminder",
+  "reminderDisabled": "Disabled",
+  "reminderAt": "I'll remind you at {time}",
+  "@reminderAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chooseReminderTime": "Choose time",
+  "reminderPermissionDenied": "Could not enable it. Check notification permissions.",
+  "reminderUpdated": "Reminder updated.",
+  "reminderNotificationTitle": "Oniria",
+  "reminderNotificationBody": "This is a good moment to write in your journal.",
+  "remindersUnsupported": "Local reminders are available on Android, iOS and macOS.",
   "security": "Security",
   "appLockEnabled": "PIN protection is enabled.",
   "appLockDisabled": "Enable a PIN to protect your private text.",

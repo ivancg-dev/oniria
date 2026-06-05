@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:oniria_app/l10n/app_localizations.dart';
 
 import '../../models/app_user.dart';
+import '../../models/reminder_settings.dart';
 import '../../services/app_lock_service.dart';
 import '../../services/api_service.dart';
+import '../../services/reminder_service.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/language_selector.dart';
 
@@ -20,14 +22,18 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _isLoggingOut = false;
   bool _isLoadingSecurity = true;
+  bool _isLoadingReminder = true;
+  bool _isSavingReminder = false;
   bool _appLockEnabled = false;
   bool _biometricAvailable = false;
   bool _biometricEnabled = false;
+  ReminderSettings _reminderSettings = const ReminderSettings();
 
   @override
   void initState() {
     super.initState();
     _loadSecuritySettings();
+    _loadReminderSettings();
   }
 
   Future<void> _loadSecuritySettings() async {
@@ -125,9 +131,88 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _loadSecuritySettings();
   }
 
+  Future<void> _loadReminderSettings() async {
+    final reminderSettings = await ReminderService.instance.getSettings();
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _reminderSettings = reminderSettings;
+      _isLoadingReminder = false;
+    });
+  }
+
+  Future<void> _toggleReminder(bool enabled) async {
+    await _saveReminderSettings(_reminderSettings.copyWith(enabled: enabled));
+  }
+
+  Future<void> _pickReminderTime() async {
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: _reminderSettings.hour,
+        minute: _reminderSettings.minute,
+      ),
+    );
+
+    if (!mounted || pickedTime == null) {
+      return;
+    }
+
+    await _saveReminderSettings(
+      _reminderSettings.copyWith(
+        hour: pickedTime.hour,
+        minute: pickedTime.minute,
+      ),
+    );
+  }
+
+  Future<void> _saveReminderSettings(ReminderSettings settings) async {
+    if (_isSavingReminder) {
+      return;
+    }
+
+    final l10n = AppLocalizations.of(context)!;
+    setState(() {
+      _isSavingReminder = true;
+    });
+
+    final saved = await ReminderService.instance.saveSettings(
+      settings,
+      title: l10n.reminderNotificationTitle,
+      body: l10n.reminderNotificationBody,
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      if (saved) {
+        _reminderSettings = settings;
+      }
+      _isSavingReminder = false;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          saved ? l10n.reminderUpdated : l10n.reminderPermissionDenied,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final remindersSupported = ReminderService.instance.isSupported;
+    final reminderTimeLabel = MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay(hour: _reminderSettings.hour, minute: _reminderSettings.minute),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
 
     return SafeArea(
       child: ListView(
@@ -168,6 +253,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _SettingsCard(
             title: l10n.language,
             child: const LanguageSelector(expanded: true),
+          ),
+          const SizedBox(height: 18),
+          _SettingsCard(
+            title: l10n.reminders,
+            child: _isLoadingReminder
+                ? const LinearProgressIndicator()
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        remindersSupported
+                            ? l10n.reminderDescription
+                            : l10n.remindersUnsupported,
+                        style: const TextStyle(color: AppColors.mutedText),
+                      ),
+                      const SizedBox(height: 10),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: remindersSupported && _reminderSettings.enabled,
+                        title: Text(l10n.dailyReminder),
+                        subtitle: Text(
+                          _reminderSettings.enabled
+                              ? l10n.reminderAt(reminderTimeLabel)
+                              : l10n.reminderDisabled,
+                        ),
+                        secondary: _isSavingReminder
+                            ? const SizedBox.square(
+                                dimension: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.notifications_active_outlined,
+                                color: AppColors.gold,
+                              ),
+                        onChanged: _isSavingReminder || !remindersSupported
+                            ? null
+                            : _toggleReminder,
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: _isSavingReminder || !remindersSupported
+                            ? null
+                            : _pickReminderTime,
+                        icon: const Icon(Icons.schedule_outlined),
+                        label: Text(l10n.chooseReminderTime),
+                      ),
+                    ],
+                  ),
           ),
           const SizedBox(height: 18),
           _SettingsCard(

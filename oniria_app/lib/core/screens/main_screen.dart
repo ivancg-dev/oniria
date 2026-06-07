@@ -14,6 +14,7 @@ import 'home/home_tab.dart';
 import 'settings/settings_screen.dart';
 import 'stats/stats_screen.dart';
 
+/// Contenedor principal autenticado con navegacion inferior y estado compartido.
 class MainScreen extends StatefulWidget {
   final AppUser user;
 
@@ -187,4 +188,5 @@ class _MainScreenState extends State<MainScreen> {
   }
 }
 
+/// Acciones posibles cuando existe un borrador guardado.
 enum _DraftAction { continueEditing, discard }

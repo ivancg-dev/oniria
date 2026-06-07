@@ -3,6 +3,7 @@ import 'package:oniria_app/l10n/app_localizations.dart';
 
 import '../services/api_exception.dart';
 
+/// Devuelve el nombre localizado de un genero recibido desde la API.
 String genreDisplayName(AppLocalizations l10n, String name) {
   return switch (name.toLowerCase()) {
     'poetry' => l10n.poetry,
@@ -12,6 +13,7 @@ String genreDisplayName(AppLocalizations l10n, String name) {
   };
 }
 
+/// Traduce nombres de dias de la semana que llegan como constantes del backend.
 String weekdayDisplayName(AppLocalizations l10n, String? weekday) {
   return switch (weekday?.toUpperCase()) {
     'MONDAY' => l10n.monday,
@@ -25,6 +27,7 @@ String weekdayDisplayName(AppLocalizations l10n, String? weekday) {
   };
 }
 
+/// Convierte errores tecnicos de API en mensajes localizados para la UI.
 String localizedApiError(BuildContext context, ApiException exception) {
   final l10n = AppLocalizations.of(context)!;
 

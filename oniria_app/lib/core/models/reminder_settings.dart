@@ -1,3 +1,4 @@
+/// Preferencias locales para programar el recordatorio diario de escritura.
 class ReminderSettings {
   static const defaultHour = 21;
   static const defaultMinute = 0;
@@ -12,6 +13,7 @@ class ReminderSettings {
     this.minute = defaultMinute,
   });
 
+  /// Recupera la configuracion guardada de recordatorios.
   factory ReminderSettings.fromJson(Map<String, dynamic> json) {
     return ReminderSettings(
       enabled: json['enabled'] == true,
@@ -28,6 +30,7 @@ class ReminderSettings {
     );
   }
 
+  /// Serializa los ajustes para guardarlos en preferencias locales.
   Map<String, dynamic> toJson() {
     return {'enabled': enabled, 'hour': hour, 'minute': minute};
   }

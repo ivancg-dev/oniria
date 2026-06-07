@@ -7,6 +7,7 @@ import 'package:oniria_app/l10n/app_localizations.dart';
 import '../services/app_lock_service.dart';
 import '../theme/app_colors.dart';
 
+/// Puerta de seguridad que bloquea la UI tras inactividad o al volver a la app.
 class AppLockGate extends StatefulWidget {
   final Widget child;
   final AppLockService appLockService;
@@ -132,6 +133,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   }
 }
 
+/// Pantalla local que pide PIN o biometria para desbloquear la app.
 class _LockScreen extends StatefulWidget {
   final AppLockService appLockService;
   final VoidCallback onUnlocked;

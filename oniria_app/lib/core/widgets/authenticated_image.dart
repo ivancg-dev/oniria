@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 
+/// Imagen de red que adjunta cabeceras de autenticacion cuando son necesarias.
 class AuthenticatedImage extends StatelessWidget {
   final String path;
   final double? height;

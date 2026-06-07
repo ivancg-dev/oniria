@@ -8,6 +8,9 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Usuario de Oniria con sus entradas, etiquetas y credenciales cifradas.
+ */
 @Entity
 @Table(name = "users")
 @Getter
@@ -41,6 +44,9 @@ public class User {
     @JsonIgnore
     private List<Tag> tags = new ArrayList<>();
 
+    /**
+     * Establece la fecha de alta justo antes de insertar el usuario.
+     */
     @PrePersist
     public void prePersist() {
         createdAt = LocalDateTime.now();

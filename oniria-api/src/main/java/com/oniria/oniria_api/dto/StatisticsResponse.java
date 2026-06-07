@@ -5,6 +5,9 @@ import lombok.Getter;
 
 import java.util.Map;
 
+/**
+ * Metricas agregadas de escritura para paneles y graficas del front.
+ */
 @Getter
 @Builder
 public class StatisticsResponse {

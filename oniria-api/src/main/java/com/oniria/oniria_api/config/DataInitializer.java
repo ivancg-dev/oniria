@@ -6,12 +6,18 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
+/**
+ * Crea datos semilla necesarios para que la aplicacion pueda arrancar.
+ */
 @Component
 @RequiredArgsConstructor
 public class DataInitializer implements CommandLineRunner {
 
     private final GenreRepository genreRepository;
 
+    /**
+     * Asegura que los generos base existen en cada arranque.
+     */
     @Override
     public void run(String... args) {
         createGenreIfNotExists("Poetry");

@@ -1,3 +1,4 @@
+/// Filtros aplicables al listado de entradas y a las exportaciones.
 class EntryFilters {
   final String query;
   final String title;
@@ -29,6 +30,7 @@ class EntryFilters {
       dateFrom != null ||
       dateTo != null;
 
+  /// Crea una copia manteniendo los campos que no se indican.
   EntryFilters copyWith({
     String? query,
     String? title,
@@ -55,6 +57,7 @@ class EntryFilters {
     );
   }
 
+  /// Limpia espacios y normaliza fechas para enviar filtros consistentes.
   EntryFilters normalized() {
     return EntryFilters(
       query: query.trim(),

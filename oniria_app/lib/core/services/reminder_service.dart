@@ -9,6 +9,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../models/reminder_settings.dart';
 
+/// Encapsula permisos, zona horaria y programacion de recordatorios diarios.
 class ReminderService {
   ReminderService({
     FlutterLocalNotificationsPlugin? notificationsPlugin,
@@ -34,6 +35,7 @@ class ReminderService {
   bool _initialized = false;
   bool _timezoneConfigured = false;
 
+  /// Indica si la plataforma actual soporta notificaciones locales.
   bool get isSupported {
     if (kIsWeb) {
       return false;
@@ -47,6 +49,7 @@ class ReminderService {
     };
   }
 
+  /// Inicializa el plugin y restaura el recordatorio si estaba activado.
   Future<void> initialize({String? title, String? body}) async {
     if (!await _ensureInitialized()) {
       return;
@@ -62,6 +65,7 @@ class ReminderService {
     }
   }
 
+  /// Lee los ajustes guardados del recordatorio diario.
   Future<ReminderSettings> getSettings() async {
     final prefs = await _preferencesFactory();
     final value = prefs.getString(_settingsKey);
@@ -85,6 +89,7 @@ class ReminderService {
     return const ReminderSettings();
   }
 
+  /// Guarda ajustes y programa o cancela la notificacion segun corresponda.
   Future<bool> saveSettings(
     ReminderSettings settings, {
     required String title,

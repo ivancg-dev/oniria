@@ -18,6 +18,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.Arrays;
 import java.util.List;
 
+/**
+ * Configura seguridad HTTP stateless, CORS y proteccion de endpoints privados.
+ */
 @Configuration
 @RequiredArgsConstructor
 public class SecurityConfig {
@@ -27,6 +30,9 @@ public class SecurityConfig {
     @Value("${app.cors.allowed-origins}")
     private String allowedOrigins;
 
+    /**
+     * Define rutas publicas y registra el filtro de tokens Bearer.
+     */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -51,6 +57,9 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * Construye la configuracion CORS a partir de `app.cors.allowed-origins`.
+     */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();

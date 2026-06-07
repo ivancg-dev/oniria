@@ -9,6 +9,7 @@ import '../../widgets/language_selector.dart';
 import '../main_screen.dart';
 import 'register_screen.dart';
 
+/// Pantalla de acceso que autentica y abre la zona privada.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -183,6 +184,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
+/// Contenedor visual del formulario de login.
 class _LoginCard extends StatelessWidget {
   final TextEditingController emailController;
   final TextEditingController passwordController;
@@ -286,6 +288,7 @@ class _LoginCard extends StatelessWidget {
   }
 }
 
+/// Marca visual reutilizada en las pantallas de autenticacion.
 class _MoonMark extends StatelessWidget {
   const _MoonMark();
 

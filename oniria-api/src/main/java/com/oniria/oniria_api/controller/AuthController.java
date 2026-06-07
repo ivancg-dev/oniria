@@ -17,6 +17,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Locale;
 
+/**
+ * Endpoints de autenticacion: registro, login, perfil actual y logout.
+ */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/auth")
@@ -27,6 +30,9 @@ public class AuthController {
     private final AuthTokenService authTokenService;
     private final ApiMapper apiMapper;
 
+    /**
+     * Crea un usuario nuevo si el correo normalizado no existe.
+     */
     @PostMapping("/register")
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request) {
         String email = normalizeEmail(request.getEmail());
@@ -48,6 +54,9 @@ public class AuthController {
                 .body(apiMapper.toUserResponse(savedUser));
     }
 
+    /**
+     * Valida credenciales y emite un token opaco de sesion.
+     */
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
         User user = userRepository.findByEmailIgnoreCase(normalizeEmail(request.getEmail()))
@@ -65,6 +74,9 @@ public class AuthController {
         );
     }
 
+    /**
+     * Devuelve el usuario autenticado segun el token de la peticion.
+     */
     @GetMapping("/me")
     public ResponseEntity<?> me(@AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
         return userRepository.findById(authenticatedUser.id())
@@ -73,6 +85,9 @@ public class AuthController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    /**
+     * Revoca el token recibido y deja de aceptarlo en peticiones futuras.
+     */
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader

@@ -6,6 +6,9 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Datos necesarios para registrar una cuenta nueva.
+ */
 @Getter
 @Setter
 public class RegisterRequest {

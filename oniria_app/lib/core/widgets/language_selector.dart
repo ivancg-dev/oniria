@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../main.dart';
 import '../theme/app_colors.dart';
 
+/// Selector compacto que permite alternar entre idiomas soportados.
 class LanguageSelector extends StatelessWidget {
   final bool expanded;
 
@@ -39,6 +40,7 @@ class LanguageSelector extends StatelessWidget {
   }
 }
 
+/// Boton individual del selector de idioma.
 class _LanguageButton extends StatelessWidget {
   final String label;
   final Locale locale;

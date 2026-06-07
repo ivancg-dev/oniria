@@ -10,6 +10,7 @@ import '../widgets/async_state_view.dart';
 import 'auth/login_screen.dart';
 import 'main_screen.dart';
 
+/// Pantalla inicial que valida la sesion antes de entrar al flujo principal.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -168,6 +169,7 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
+/// Icono animado de marca usado durante la comprobacion de sesion.
 class _SplashMoon extends StatelessWidget {
   const _SplashMoon();
 

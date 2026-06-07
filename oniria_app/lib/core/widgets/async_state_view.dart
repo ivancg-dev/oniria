@@ -3,6 +3,7 @@ import 'package:oniria_app/l10n/app_localizations.dart';
 
 import '../theme/app_colors.dart';
 
+/// Estado reutilizable para cargas fallidas, vacios o mensajes con reintento.
 class AsyncStateView extends StatelessWidget {
   final IconData icon;
   final String message;

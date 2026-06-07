@@ -12,6 +12,7 @@ import '../../widgets/async_state_view.dart';
 import '../../widgets/entry_card.dart';
 import '../entry/entry_detail_screen.dart';
 
+/// Calendario mensual con recuento diario de entradas y detalle por dia.
 class CalendarScreen extends StatefulWidget {
   final EntryStore store;
   final ApiService apiService;
@@ -360,6 +361,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 }
 
+/// Celda individual del calendario con indicador de actividad.
 class _CalendarDayCell extends StatelessWidget {
   final int day;
   final int count;

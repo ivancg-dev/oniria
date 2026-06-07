@@ -9,6 +9,7 @@ import '../../theme/app_colors.dart';
 import '../../utils/localization_utils.dart';
 import '../../widgets/async_state_view.dart';
 
+/// Pantalla de estadisticas agregadas, con filtro opcional por periodo.
 class StatsScreen extends StatefulWidget {
   final EntryStore store;
   final ApiService apiService;
@@ -339,6 +340,7 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 }
 
+/// Tarjeta de metrica numerica principal.
 class _StatCard extends StatelessWidget {
   final String label;
   final String value;
@@ -384,6 +386,7 @@ class _StatCard extends StatelessWidget {
   }
 }
 
+/// Tarjeta de insight textual derivado de las estadisticas.
 class _InsightCard extends StatelessWidget {
   final String label;
   final String value;
@@ -433,6 +436,7 @@ class _InsightCard extends StatelessWidget {
   }
 }
 
+/// Barra horizontal que representa el peso de un genero.
 class _GenreBar extends StatelessWidget {
   final String label;
   final int value;

@@ -5,6 +5,9 @@ import lombok.*;
 
 import java.time.LocalDateTime;
 
+/**
+ * Token opaco de sesion almacenado como hash para no guardar el valor real.
+ */
 @Entity
 @Table(
         name = "auth_tokens",
@@ -37,6 +40,9 @@ public class AuthToken {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    /**
+     * Registra cuando se emitio el token.
+     */
     @PrePersist
     public void prePersist() {
         createdAt = LocalDateTime.now();

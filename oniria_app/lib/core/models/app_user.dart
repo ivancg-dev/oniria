@@ -1,5 +1,6 @@
 import 'json_utils.dart';
 
+/// Usuario autenticado que maneja el front y guarda la sesion local.
 class AppUser {
   final int id;
   final String name;
@@ -13,6 +14,7 @@ class AppUser {
     this.createdAt,
   });
 
+  /// Construye un usuario desde la respuesta JSON del backend.
   factory AppUser.fromJson(Map<String, dynamic> json) {
     return AppUser(
       id: requireInt(json, 'id'),
@@ -22,6 +24,7 @@ class AppUser {
     );
   }
 
+  /// Serializa el usuario para persistirlo en preferencias locales.
   Map<String, dynamic> toJson() {
     return {
       'id': id,

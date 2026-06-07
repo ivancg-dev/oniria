@@ -1,3 +1,4 @@
+/// Resultado paginado generico que usa la API para listados largos.
 class PagedResult<T> {
   final List<T> content;
   final int page;

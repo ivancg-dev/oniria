@@ -10,6 +10,7 @@ import '../../utils/localization_utils.dart';
 import '../../widgets/authenticated_image.dart';
 import 'entry_form_screen.dart';
 
+/// Vista completa de una entrada con acciones de editar, borrar y favorito.
 class EntryDetailScreen extends StatefulWidget {
   final Entry entry;
   final EntryStore store;

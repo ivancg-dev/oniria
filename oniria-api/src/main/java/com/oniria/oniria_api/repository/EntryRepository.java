@@ -12,6 +12,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Acceso a entradas del diario y consultas de busqueda/filtro por usuario.
+ */
 public interface EntryRepository extends JpaRepository<Entry, Long> {
 
     List<Entry> findByUser(User user);
@@ -40,6 +43,9 @@ public interface EntryRepository extends JpaRepository<Entry, Long> {
 
     long countByUserIdAndIsFavoriteTrue(Long userId);
 
+    /**
+     * Busca entradas del usuario por titulo o contenido.
+     */
     @Query("""
         SELECT e FROM Entry e
         WHERE e.user.id = :userId
@@ -54,6 +60,9 @@ public interface EntryRepository extends JpaRepository<Entry, Long> {
             @Param("query") String query
     );
 
+    /**
+     * Busca entradas del usuario asociadas a etiquetas coincidentes.
+     */
     @Query("""
         SELECT DISTINCT e FROM Entry e
         JOIN e.tags t
@@ -66,6 +75,9 @@ public interface EntryRepository extends JpaRepository<Entry, Long> {
             @Param("tag") String tag
     );
 
+    /**
+     * Consulta paginada con todos los filtros usados por el front.
+     */
     @Query("""
         SELECT DISTINCT e FROM Entry e
         LEFT JOIN e.tags t
@@ -117,6 +129,9 @@ public interface EntryRepository extends JpaRepository<Entry, Long> {
             Pageable pageable
     );
 
+    /**
+     * Devuelve entradas de un usuario dentro de un rango temporal cerrado-abierto.
+     */
     @Query("""
         SELECT e FROM Entry e
         WHERE e.user.id = :userId

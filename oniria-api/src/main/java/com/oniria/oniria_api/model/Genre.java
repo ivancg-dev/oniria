@@ -7,6 +7,9 @@ import lombok.*;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Genero literario global usado para clasificar entradas.
+ */
 @Entity
 @Table(name = "genres")
 @Getter

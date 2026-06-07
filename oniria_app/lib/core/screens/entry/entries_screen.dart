@@ -16,8 +16,10 @@ import '../../widgets/async_state_view.dart';
 import '../../widgets/entry_card.dart';
 import 'entry_detail_screen.dart';
 
+/// Alcance que puede tener una exportacion desde el listado.
 enum _ExportScope { selected, visible, all }
 
+/// Listado principal de entradas con busqueda, filtros, paginacion y exportacion.
 class EntriesScreen extends StatefulWidget {
   final EntryStore store;
   final ExportService exportService;
@@ -619,6 +621,7 @@ class _EntriesScreenState extends State<EntriesScreen> {
   }
 }
 
+/// Seleccion de formato y alcance confirmada por el usuario.
 class _ExportChoice {
   final _ExportScope scope;
   final ExportFormat format;
@@ -626,6 +629,7 @@ class _ExportChoice {
   const _ExportChoice({required this.scope, required this.format});
 }
 
+/// Valores resultantes del panel de filtros avanzados.
 class _AdvancedFiltersResult {
   final String title;
   final String text;
@@ -646,6 +650,7 @@ class _AdvancedFiltersResult {
   });
 }
 
+/// Hoja inferior que permite editar filtros detallados.
 class _AdvancedFiltersSheet extends StatefulWidget {
   final EntryFilters filters;
   final List<Genre> genres;
@@ -843,6 +848,7 @@ class _AdvancedFiltersSheetState extends State<_AdvancedFiltersSheet> {
   }
 }
 
+/// Opcion visual para elegir el alcance de una exportacion.
 class _ScopeOption extends StatelessWidget {
   final String label;
   final bool selected;
@@ -871,6 +877,7 @@ class _ScopeOption extends StatelessWidget {
   }
 }
 
+/// Boton reutilizable para seleccionar o limpiar fechas de filtro.
 class _DateFilterButton extends StatelessWidget {
   final String label;
   final DateTime? value;
@@ -929,6 +936,7 @@ class _DateFilterButton extends StatelessWidget {
   }
 }
 
+/// Boton compacto que indica si un filtro rapido esta activo.
 class _FilterButton extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -969,6 +977,7 @@ class _FilterButton extends StatelessWidget {
   }
 }
 
+/// Envoltorio que permite refrescar estados vacios o de error.
 class _RefreshableState extends StatelessWidget {
   final Future<void> Function() onRefresh;
   final Widget child;

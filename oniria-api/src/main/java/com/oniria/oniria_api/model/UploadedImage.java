@@ -5,6 +5,9 @@ import lombok.*;
 
 import java.time.LocalDateTime;
 
+/**
+ * Metadatos de una imagen subida y asociada a un usuario.
+ */
 @Entity
 @Table(name = "uploaded_images")
 @Getter
@@ -31,6 +34,9 @@ public class UploadedImage {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
+    /**
+     * Guarda la fecha de subida al persistir la imagen.
+     */
     @PrePersist
     public void prePersist() {
         createdAt = LocalDateTime.now();

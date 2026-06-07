@@ -1,3 +1,4 @@
+/// Tipos de fallo normalizados para mostrar mensajes coherentes en la UI.
 enum ApiErrorKind {
   network,
   timeout,
@@ -8,6 +9,7 @@ enum ApiErrorKind {
   unknown,
 }
 
+/// Excepcion propia de la capa API con categoria y codigo HTTP opcional.
 class ApiException implements Exception {
   final ApiErrorKind kind;
   final String message;

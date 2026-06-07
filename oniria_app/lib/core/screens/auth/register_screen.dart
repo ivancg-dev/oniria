@@ -6,6 +6,7 @@ import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/localization_utils.dart';
 
+/// Pantalla de creacion de cuenta antes de iniciar sesion.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -160,6 +161,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 }
 
+/// Contenedor visual del formulario de registro.
 class _RegisterCard extends StatelessWidget {
   final TextEditingController nameController;
   final TextEditingController emailController;

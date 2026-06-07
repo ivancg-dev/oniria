@@ -6,6 +6,9 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Credenciales recibidas en el endpoint de login.
+ */
 @Getter
 @Setter
 public class LoginRequest {

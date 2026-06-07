@@ -11,6 +11,7 @@ import 'core/services/session_service.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 
+/// Punto de entrada de Flutter: inicializa servicios y valida la API.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ReminderService.instance.initialize();
@@ -23,11 +24,13 @@ Future<void> main() async {
   );
 }
 
+/// Widget raiz de Oniria con tema, idioma y ruta inicial.
 class OniriaApp extends StatefulWidget {
   const OniriaApp({super.key});
 
   static final localeNotifier = ValueNotifier<Locale?>(null);
 
+  /// Cambia el idioma en caliente y lo guarda como preferencia.
   static void setLocale(Locale locale) {
     localeNotifier.value = locale;
     unawaited(SessionService.saveLocale(locale.languageCode));
@@ -75,6 +78,7 @@ class _OniriaAppState extends State<OniriaApp> {
   }
 }
 
+/// Pantalla minima que se muestra cuando la configuracion impide arrancar.
 class ConfigurationErrorApp extends StatelessWidget {
   final String message;
 

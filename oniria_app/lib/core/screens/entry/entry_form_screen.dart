@@ -16,6 +16,7 @@ import '../../utils/inspiration_prompts.dart';
 import '../../utils/localization_utils.dart';
 import '../../widgets/authenticated_image.dart';
 
+/// Formulario de alta y edicion de entradas, con borrador e imagen opcional.
 class EntryFormScreen extends StatefulWidget {
   final EntryStore store;
   final Entry? entry;

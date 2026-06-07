@@ -7,11 +7,14 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../models/entry.dart';
 
+/// Formatos soportados para exportar entradas fuera de la aplicacion.
 enum ExportFormat { txt, json, pdf }
 
+/// Genera archivos descargables con las entradas seleccionadas.
 class ExportService {
   const ExportService();
 
+  /// Exporta entradas como texto, JSON o PDF y devuelve la ruta/URI generada.
   Future<String?> exportEntries({
     required List<Entry> entries,
     required ExportFormat format,

@@ -11,6 +11,7 @@ import '../../widgets/async_state_view.dart';
 import '../../widgets/entry_card.dart';
 import '../entry/entry_detail_screen.dart';
 
+/// Pestana de inicio con saludo, resumen rapido y entradas recientes.
 class HomeTab extends StatelessWidget {
   final AppUser user;
   final EntryStore store;
@@ -214,6 +215,7 @@ class HomeTab extends StatelessWidget {
   }
 }
 
+/// Seccion visual reutilizable dentro del panel de inicio.
 class _SectionCard extends StatelessWidget {
   final String title;
   final Widget child;
@@ -248,6 +250,7 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
+/// Tarjeta compacta para una metrica destacada.
 class _QuickStatCard extends StatelessWidget {
   final String value;
   final String label;
@@ -291,6 +294,7 @@ class _QuickStatCard extends StatelessWidget {
   }
 }
 
+/// Tarjeta que muestra el genero mas usado del usuario.
 class _FavoriteGenreCard extends StatelessWidget {
   final String genre;
 

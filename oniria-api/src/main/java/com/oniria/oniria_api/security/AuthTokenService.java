@@ -17,6 +17,12 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Optional;
 
+/**
+ * Emite, busca y revoca tokens opacos de sesion.
+ *
+ * Solo se almacena el hash SHA-256 del token para reducir impacto si la base
+ * de datos queda expuesta.
+ */
 @Service
 @RequiredArgsConstructor
 public class AuthTokenService {
@@ -28,6 +34,9 @@ public class AuthTokenService {
     @Value("${app.auth.token-ttl-days:30}")
     private long tokenTtlDays;
 
+    /**
+     * Crea un token aleatorio, guarda su hash y devuelve el valor en claro.
+     */
     @Transactional
     public String issueToken(User user) {
         authTokenRepository.deleteByExpiresAtBefore(LocalDateTime.now());
@@ -47,6 +56,9 @@ public class AuthTokenService {
         return rawToken;
     }
 
+    /**
+     * Resuelve un token valido en el principal usado por Spring Security.
+     */
     @Transactional(readOnly = true)
     public Optional<AuthenticatedUser> findAuthenticatedUser(String rawToken) {
         return authTokenRepository.findValidToken(hashToken(rawToken), LocalDateTime.now())
@@ -56,6 +68,9 @@ public class AuthTokenService {
                 ));
     }
 
+    /**
+     * Elimina el token indicado para cerrar la sesion.
+     */
     @Transactional
     public void revokeToken(String rawToken) {
         authTokenRepository.deleteByTokenHash(hashToken(rawToken));

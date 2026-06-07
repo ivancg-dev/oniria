@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../utils/localization_utils.dart';
 import 'authenticated_image.dart';
 
+/// Tarjeta reutilizable que resume una entrada en listados y paneles.
 class EntryCard extends StatelessWidget {
   final Entry entry;
   final VoidCallback? onTap;

@@ -10,6 +10,7 @@ import '../../services/reminder_service.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/language_selector.dart';
 
+/// Pantalla de preferencias: idioma, recordatorios, bloqueo y sesion.
 class SettingsScreen extends StatefulWidget {
   final AppUser user;
 
@@ -379,6 +380,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
+/// Dialogo para crear o sustituir el PIN de bloqueo local.
 class _PinSetupDialog extends StatefulWidget {
   const _PinSetupDialog();
 
@@ -480,6 +482,7 @@ class _PinSetupDialogState extends State<_PinSetupDialog> {
   }
 }
 
+/// Bloque visual para agrupar ajustes relacionados.
 class _SettingsCard extends StatelessWidget {
   final String title;
   final Widget child;
@@ -514,6 +517,7 @@ class _SettingsCard extends StatelessWidget {
   }
 }
 
+/// Fila de informacion de solo lectura en ajustes.
 class _InfoRow extends StatelessWidget {
   final IconData icon;
   final String label;

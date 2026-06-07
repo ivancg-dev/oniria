@@ -43,6 +43,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * Controlador principal de entradas del diario.
+ *
+ * Todas las operaciones se limitan al usuario autenticado: CRUD, filtros,
+ * favoritos, estadisticas, calendario y validacion de imagenes asociadas.
+ */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/entries")
@@ -57,6 +63,9 @@ public class EntryController {
     private final UploadedImageRepository uploadedImageRepository;
     private final ApiMapper apiMapper;
 
+    /**
+     * Crea una entrada validando usuario, genero, etiquetas e imagen opcional.
+     */
     @PostMapping
     public ResponseEntity<?> createEntry(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
@@ -97,6 +106,9 @@ public class EntryController {
                 .body(apiMapper.toEntryResponse(savedEntry));
     }
 
+    /**
+     * Lista entradas; devuelve paginacion cuando se recibe el parametro page.
+     */
     @GetMapping
     public Object getEntries(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
@@ -133,6 +145,9 @@ public class EntryController {
                 .toList();
     }
 
+    /**
+     * Recupera una entrada concreta solo si pertenece al usuario autenticado.
+     */
     @GetMapping("/{id}")
     public ResponseEntity<EntryResponse> getEntry(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
@@ -144,6 +159,9 @@ public class EntryController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    /**
+     * Actualiza una entrada existente manteniendo la propiedad por usuario.
+     */
     @PutMapping("/{id}")
     public ResponseEntity<?> updateEntry(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
@@ -180,6 +198,9 @@ public class EntryController {
         );
     }
 
+    /**
+     * Borra una entrada del usuario autenticado.
+     */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteEntry(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
@@ -195,6 +216,9 @@ public class EntryController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * Endpoint historico de busqueda simple por texto o etiqueta.
+     */
     @GetMapping("/search")
     public List<EntryResponse> searchEntries(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
@@ -214,6 +238,9 @@ public class EntryController {
         return entries.stream().map(apiMapper::toEntryResponse).toList();
     }
 
+    /**
+     * Calcula metricas de escritura globales o acotadas por fechas.
+     */
     @GetMapping("/stats")
     public StatisticsResponse getStats(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
@@ -253,6 +280,9 @@ public class EntryController {
                 .build();
     }
 
+    /**
+     * Devuelve el numero de entradas por dia para un mes concreto.
+     */
     @GetMapping("/calendar")
     public List<CalendarDayResponse> getCalendar(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
@@ -274,6 +304,9 @@ public class EntryController {
                 .toList();
     }
 
+    /**
+     * Alterna el estado favorito de una entrada del usuario.
+     */
     @PutMapping("/{id}/favorite")
     public ResponseEntity<EntryResponse> toggleFavorite(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,

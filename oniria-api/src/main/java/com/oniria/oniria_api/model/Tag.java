@@ -7,6 +7,9 @@ import lombok.*;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Etiqueta creada por un usuario para organizar sus propias entradas.
+ */
 @Entity
 @Table(name = "tags")
 @Getter

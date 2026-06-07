@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
+/// Gestiona el bloqueo local de la app mediante PIN y biometria.
 class AppLockService {
   AppLockService({
     FlutterSecureStorage? secureStorage,
@@ -14,6 +15,7 @@ class AppLockService {
 
   static final instance = AppLockService();
 
+  /// Tiempo tras el cual la app vuelve a pedir desbloqueo.
   static const inactivityTimeout = Duration(minutes: 5);
   static const _enabledKey = 'appLockEnabled';
   static const _pinSaltKey = 'appLockPinSalt';
@@ -23,10 +25,12 @@ class AppLockService {
   final FlutterSecureStorage _secureStorage;
   final LocalAuthentication _localAuthentication;
 
+  /// Indica si el bloqueo de la aplicacion esta activo.
   Future<bool> isEnabled() async {
     return await _secureStorage.read(key: _enabledKey) == 'true';
   }
 
+  /// Configura y guarda un PIN de 4 digitos con sal aleatoria.
   Future<void> setupPin(String pin) async {
     _assertValidPin(pin);
     final salt = _createSalt();
@@ -36,6 +40,7 @@ class AppLockService {
     await _secureStorage.write(key: _enabledKey, value: 'true');
   }
 
+  /// Valida un PIN introducido contra el hash guardado.
   Future<bool> verifyPin(String pin) async {
     if (!RegExp(r'^\d{4}$').hasMatch(pin)) {
       return false;
@@ -51,6 +56,7 @@ class AppLockService {
     return _hashPin(pin, salt) == expectedHash;
   }
 
+  /// Desactiva el bloqueo y borra todo el material de autenticacion local.
   Future<void> disable() async {
     await Future.wait([
       _secureStorage.delete(key: _enabledKey),
@@ -60,6 +66,7 @@ class AppLockService {
     ]);
   }
 
+  /// Comprueba si el dispositivo permite autenticacion biometrica.
   Future<bool> isBiometricAvailable() async {
     try {
       return await _localAuthentication.isDeviceSupported() &&
@@ -69,10 +76,12 @@ class AppLockService {
     }
   }
 
+  /// Indica si el usuario ha activado el desbloqueo biometrico.
   Future<bool> isBiometricEnabled() async {
     return await _secureStorage.read(key: _biometricEnabledKey) == 'true';
   }
 
+  /// Guarda la preferencia de uso de biometria si el dispositivo la soporta.
   Future<void> setBiometricEnabled(bool enabled) async {
     if (enabled && !await isBiometricAvailable()) {
       return;
@@ -84,6 +93,7 @@ class AppLockService {
     );
   }
 
+  /// Lanza el dialogo nativo de autenticacion biometrica.
   Future<bool> authenticateWithBiometrics(String reason) async {
     if (!await isBiometricEnabled()) {
       return false;

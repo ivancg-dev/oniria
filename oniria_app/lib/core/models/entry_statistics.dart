@@ -1,5 +1,6 @@
 import 'json_utils.dart';
 
+/// Resumen agregado de escritura que alimenta inicio y estadisticas.
 class EntryStatistics {
   final int totalEntries;
   final int totalWords;
@@ -35,6 +36,7 @@ class EntryStatistics {
     this.mostUsedGenreInPeriod,
   });
 
+  /// Lee las estadisticas devueltas por la API con valores por defecto seguros.
   factory EntryStatistics.fromJson(Map<String, dynamic> json) {
     final poetryEntries = readInt(json, 'poetryEntries');
     final taleEntries = readInt(json, 'taleEntries');

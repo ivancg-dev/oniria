@@ -1,5 +1,6 @@
 import 'dart:math';
 
+/// Banco de sugerencias breves para iniciar una entrada.
 class InspirationPrompts {
   static final _random = Random();
 

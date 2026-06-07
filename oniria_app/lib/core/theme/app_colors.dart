@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+/// Paleta central de Oniria para mantener consistencia visual.
 class AppColors {
   static const background = Color(0xFF0D0D0D);
   static const backgroundSoft = Color(0xFF141414);

@@ -16,6 +16,11 @@ import '../models/paged_result.dart';
 import 'api_exception.dart';
 import 'session_service.dart';
 
+/// Cliente centralizado de la API REST de Oniria.
+///
+/// Todas las pantallas pasan por este servicio para autenticacion, entradas,
+/// imagenes, calendario y estadisticas. Tambien normaliza errores de red y
+/// respuestas invalidas en [ApiException].
 class ApiService {
   ApiService({
     http.Client? client,
@@ -44,8 +49,10 @@ class ApiService {
   final Duration _requestTimeout;
   final Duration _uploadTimeout;
 
+  /// Valida la configuracion antes de crear la aplicacion.
   static String? validateConfiguration() => AppConfig.validate();
 
+  /// Registra un usuario nuevo y devuelve sus datos publicos.
   Future<AppUser> register({
     required String name,
     required String email,
@@ -62,6 +69,7 @@ class ApiService {
     return _parse(() => AppUser.fromJson(_decodeObject(response.body, 'user')));
   }
 
+  /// Autentica al usuario, guarda el token y devuelve el perfil.
   Future<AppUser> login({
     required String email,
     required String password,
@@ -90,6 +98,7 @@ class ApiService {
     });
   }
 
+  /// Obtiene el usuario asociado al token guardado.
   Future<AppUser> getCurrentUser() async {
     final response = await _request(
       () async => _client.get(_uri('/auth/me'), headers: await _headers()),
@@ -101,6 +110,7 @@ class ApiService {
     });
   }
 
+  /// Cierra la sesion remota cuando es posible y siempre limpia la local.
   Future<void> logout() async {
     try {
       await _request(
@@ -114,6 +124,7 @@ class ApiService {
     }
   }
 
+  /// Carga los generos literarios disponibles para clasificar entradas.
   Future<List<Genre>> getGenres() async {
     final response = await _request(
       () async => _client.get(_uri('/genres'), headers: await _headers()),
@@ -126,6 +137,7 @@ class ApiService {
     );
   }
 
+  /// Crea una entrada nueva en el backend.
   Future<Entry> createEntry({
     required String title,
     required String text,
@@ -151,6 +163,7 @@ class ApiService {
     return _parse(() => Entry.fromJson(_decodeObject(response.body, 'entry')));
   }
 
+  /// Actualiza una entrada existente del usuario autenticado.
   Future<Entry> updateEntry({
     required int entryId,
     required String title,
@@ -177,6 +190,7 @@ class ApiService {
     return _parse(() => Entry.fromJson(_decodeObject(response.body, 'entry')));
   }
 
+  /// Borra una entrada del usuario autenticado.
   Future<void> deleteEntry(int entryId) async {
     await _request(
       () async =>
@@ -184,6 +198,7 @@ class ApiService {
     );
   }
 
+  /// Alterna el estado de favorito y devuelve la entrada actualizada.
   Future<Entry> toggleFavorite(int entryId) async {
     final response = await _request(
       () async => _client.put(
@@ -195,6 +210,7 @@ class ApiService {
     return _parse(() => Entry.fromJson(_decodeObject(response.body, 'entry')));
   }
 
+  /// Carga una pagina de entradas aplicando filtros opcionales.
   Future<PagedResult<Entry>> getEntries({
     int page = 0,
     int size = 20,
@@ -342,6 +358,7 @@ class ApiService {
     );
   }
 
+  /// Recupera todas las paginas de entradas que cumplen los filtros.
   Future<List<Entry>> getAllEntries({
     EntryFilters filters = const EntryFilters(),
   }) async {
@@ -372,6 +389,7 @@ class ApiService {
     }
   }
 
+  /// Obtiene estadisticas agregadas del diario.
   Future<EntryStatistics> getStats({
     DateTime? dateFrom,
     DateTime? dateTo,
@@ -392,6 +410,7 @@ class ApiService {
     );
   }
 
+  /// Devuelve el numero de entradas por dia para el mes indicado.
   Future<List<CalendarDayCount>> getEntryCalendar({
     required DateTime month,
   }) async {
@@ -413,6 +432,7 @@ class ApiService {
     );
   }
 
+  /// Sube una imagen y devuelve la URL relativa que referencia el backend.
   Future<String> uploadImage(XFile image) async {
     final length = await image.length();
     if (length > 10 * 1024 * 1024) {
@@ -452,6 +472,7 @@ class ApiService {
     });
   }
 
+  /// Elimina una imagen subida si pertenece al endpoint gestionado por la API.
   Future<void> deleteImage(String? imageUrl) async {
     if (imageUrl == null || !imageUrl.startsWith('/api/images/')) {
       return;
@@ -465,6 +486,7 @@ class ApiService {
     );
   }
 
+  /// Convierte rutas relativas de media en URLs absolutas.
   String resolveMediaUrl(String path) {
     final uri = Uri.tryParse(path);
 
@@ -480,6 +502,7 @@ class ApiService {
     return '$normalizedOrigin$normalizedPath';
   }
 
+  /// Devuelve cabeceras de autenticacion para cargar media protegida.
   Map<String, String> mediaHeadersFor(String path) {
     final token = SessionService.cachedToken;
     final mediaUri = Uri.tryParse(resolveMediaUrl(path));

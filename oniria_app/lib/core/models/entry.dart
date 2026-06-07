@@ -2,6 +2,7 @@ import 'entry_tag.dart';
 import 'genre.dart';
 import 'json_utils.dart';
 
+/// Entrada del diario que se muestra y edita en la aplicacion.
 class Entry {
   final int id;
   final String title;
@@ -29,6 +30,7 @@ class Entry {
     this.updatedAt,
   });
 
+  /// Adapta la respuesta JSON de la API al modelo usado por Flutter.
   factory Entry.fromJson(Map<String, dynamic> json) {
     final genreJson = expectJsonObject(json['genre'], 'genre');
     final tagList = expectJsonList(json['tags'] ?? const <dynamic>[], 'tags');
@@ -56,6 +58,7 @@ class Entry {
     return EntryTag.fromJson(expectJsonObject(value, 'tag'));
   }
 
+  /// Crea una copia modificada sin perder los campos que no cambian.
   Entry copyWith({
     String? title,
     String? text,

@@ -7,6 +7,9 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Entrada del diario perteneciente a un usuario y clasificada por genero/tags.
+ */
 @Entity
 @Table(name = "entries")
 @Getter
@@ -54,6 +57,9 @@ public class Entry {
     )
     private List<Tag> tags = new ArrayList<>();
 
+    /**
+     * Inicializa fechas, favorito y contador de palabras al crear la entrada.
+     */
     @PrePersist
     public void prePersist() {
         createdAt = LocalDateTime.now();
@@ -62,6 +68,9 @@ public class Entry {
         wordCount = text == null ? 0 : text.trim().split("\\s+").length;
     }
 
+    /**
+     * Actualiza fecha y contador de palabras cada vez que cambia la entrada.
+     */
     @PreUpdate
     public void preUpdate() {
         updatedAt = LocalDateTime.now();

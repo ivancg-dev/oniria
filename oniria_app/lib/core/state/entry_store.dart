@@ -7,6 +7,10 @@ import '../models/genre.dart';
 import '../services/api_exception.dart';
 import '../services/api_service.dart';
 
+/// Estado compartido de entradas, generos, filtros y estadisticas.
+///
+/// Actua como puente entre las pantallas y [ApiService]. Las vistas escuchan
+/// sus cambios con `ChangeNotifier` para reflejar cargas, errores y resultados.
 class EntryStore extends ChangeNotifier {
   static const Object _unchangedGenre = Object();
   static const Object _unchangedDate = Object();
@@ -56,6 +60,7 @@ class EntryStore extends ChangeNotifier {
   String? get selectedGenre => _filters.genre;
   bool get favoritesOnly => _filters.favoritesOnly;
 
+  /// Busca una entrada en las listas cargadas actualmente.
   Entry? findById(int id) {
     for (final entry in _entries) {
       if (entry.id == id) {
@@ -72,10 +77,12 @@ class EntryStore extends ChangeNotifier {
     return null;
   }
 
+  /// Carga los datos iniciales necesarios para la pantalla principal.
   Future<void> initialize() async {
     await Future.wait([loadGenres(), refresh(), loadRecentEntries()]);
   }
 
+  /// Recupera los generos disponibles para formularios y filtros.
   Future<void> loadGenres() async {
     if (_isLoadingGenres) {
       return;
@@ -95,6 +102,7 @@ class EntryStore extends ChangeNotifier {
     }
   }
 
+  /// Recarga la primera pagina de entradas con los filtros activos.
   Future<void> refresh() async {
     final version = ++_requestVersion;
     final showInitialLoader = _entries.isEmpty;
@@ -140,10 +148,12 @@ class EntryStore extends ChangeNotifier {
     await loadStats();
   }
 
+  /// Actualiza los bloques que se muestran en la pestana de inicio.
   Future<void> refreshHome() async {
     await Future.wait([loadRecentEntries(), loadStats()]);
   }
 
+  /// Carga las entradas recientes usadas en la pestana de inicio.
   Future<void> loadRecentEntries() async {
     if (_isLoadingRecentEntries) {
       return;
@@ -164,6 +174,7 @@ class EntryStore extends ChangeNotifier {
     }
   }
 
+  /// Carga la pagina siguiente del listado evitando duplicados.
   Future<void> loadMore() async {
     if (_isLoadingMore || !_hasMore || _isLoadingEntries) {
       return;
@@ -207,6 +218,7 @@ class EntryStore extends ChangeNotifier {
     }
   }
 
+  /// Carga estadisticas globales o de un periodo concreto.
   Future<void> loadStats({DateTime? dateFrom, DateTime? dateTo}) async {
     if (_isLoadingStats) {
       return;
@@ -229,6 +241,7 @@ class EntryStore extends ChangeNotifier {
     }
   }
 
+  /// Actualiza filtros y refresca el listado desde la primera pagina.
   Future<void> setFilters({
     String? query,
     String? title,
@@ -258,11 +271,13 @@ class EntryStore extends ChangeNotifier {
     await refresh();
   }
 
+  /// Limpia todos los filtros activos y recarga el listado.
   Future<void> clearFilters() async {
     _filters = const EntryFilters();
     await refresh();
   }
 
+  /// Crea una entrada y sincroniza las listas relacionadas.
   Future<Entry> createEntry({
     required String title,
     required String text,
@@ -282,6 +297,7 @@ class EntryStore extends ChangeNotifier {
     return entry;
   }
 
+  /// Actualiza una entrada y la conserva en la lista si sigue cumpliendo filtros.
   Future<Entry> updateEntry({
     required int entryId,
     required String title,
@@ -310,6 +326,7 @@ class EntryStore extends ChangeNotifier {
     return entry;
   }
 
+  /// Alterna favorito y mantiene coherente el listado filtrado.
   Future<Entry> toggleFavorite(int entryId) async {
     final entry = await _apiService.toggleFavorite(entryId);
 
@@ -325,6 +342,7 @@ class EntryStore extends ChangeNotifier {
     return entry;
   }
 
+  /// Borra una entrada y refresca contadores derivados.
   Future<void> deleteEntry(int entryId) async {
     await _apiService.deleteEntry(entryId);
     _entries = _entries.where((entry) => entry.id != entryId).toList();

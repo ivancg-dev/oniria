@@ -8,6 +8,9 @@ import lombok.Setter;
 
 import java.util.List;
 
+/**
+ * Cuerpo de peticion para crear o actualizar entradas.
+ */
 @Getter
 @Setter
 public class EntryRequest {

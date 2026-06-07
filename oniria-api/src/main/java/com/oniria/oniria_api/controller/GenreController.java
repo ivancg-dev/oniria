@@ -11,6 +11,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * Expone los generos disponibles para clasificar entradas.
+ */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/genres")
@@ -19,6 +22,9 @@ public class GenreController {
     private final GenreRepository genreRepository;
     private final ApiMapper apiMapper;
 
+    /**
+     * Devuelve todos los generos semilla en formato publico.
+     */
     @GetMapping
     public List<GenreResponse> getAllGenres() {
         return genreRepository.findAll()

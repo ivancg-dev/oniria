@@ -30,6 +30,9 @@ import java.util.Iterator;
 import java.util.Locale;
 import java.util.UUID;
 
+/**
+ * Gestiona imagenes subidas por el usuario y protege su lectura por sesion.
+ */
 @RestController
 @RequiredArgsConstructor
 public class UploadController {
@@ -46,6 +49,9 @@ public class UploadController {
     @Value("${app.legacy-upload.dir:uploads}")
     private String legacyUploadDir;
 
+    /**
+     * Valida y guarda una imagen JPEG/PNG asociada al usuario autenticado.
+     */
     @PostMapping("/api/images")
     public ResponseEntity<?> uploadImage(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
@@ -90,6 +96,9 @@ public class UploadController {
         return ResponseEntity.ok(new UploadResponse("/api/images/" + imageId));
     }
 
+    /**
+     * Sirve una imagen moderna solo si pertenece al usuario autenticado.
+     */
     @GetMapping("/api/images/{imageId}")
     public ResponseEntity<Resource> getImage(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
@@ -103,6 +112,9 @@ public class UploadController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    /**
+     * Borra una imagen si no esta referenciada por ninguna entrada.
+     */
     @DeleteMapping("/api/images/{imageId}")
     public ResponseEntity<Void> deleteImage(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
@@ -136,6 +148,9 @@ public class UploadController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * Sirve imagenes antiguas guardadas bajo `/uploads` con comprobacion de uso.
+     */
     @GetMapping("/uploads/{fileName:.+}")
     public ResponseEntity<Resource> getLegacyImage(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,

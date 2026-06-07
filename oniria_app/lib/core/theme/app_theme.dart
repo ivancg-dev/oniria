@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
+/// Tema Material compartido por toda la aplicacion.
 class AppTheme {
   static ThemeData darkTheme = ThemeData(
     brightness: Brightness.dark,
